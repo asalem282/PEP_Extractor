@@ -98,3 +98,52 @@ Limites : un seul corpus de 30 fiches et 11 fabricants ; la référence ne couvr
 l'unité ni le périmètre ; 153 valeurs GWP restent à périmètre « Inconnu » même en mode complet ; mesures sur une seule
 machine (Mac Apple Silicon, modèles Docling déjà téléchargés). Ces résultats ne garantissent pas l'absence d'erreur
 sur d'autres fiches : le contrôle humain reste prévu.
+
+## Mesure du 24/11/2026 (étape 4) : OCR multiplateforme RapidOCR
+
+But : un moteur OCR utilisable sous Windows. RapidOCR (ONNX, modèles de 32 Mo fournis avec le paquet Python, aucun
+téléchargement à l'exécution) est comparé à Apple Vision. **Mesures faites sur Mac (Apple Silicon)** avec
+`PEP_OCR=rapidocr` (même chemin de code que sous Windows : détection des pages OCR, lecture des valeurs et lecture
+Docling par RapidOCR), sur les mêmes 30 PDF, chaque mode avec un cache vide isolé. Apple Vision : mesure de l'étape 3
+(même corpus, même machine). **Aucune mesure n'a encore été faite sur un PC Windows.**
+
+| Mesure (dénominateur) | Vision complet | RapidOCR complet | Vision rapide | RapidOCR rapide |
+|---|---|---|---|---|
+| Durée totale (30 fiches) | 572 s | 698 s (×1,22) | 134 s | 210 s (×1,57) |
+| dont 4 fiches avec pages OCR | 151 s | 300 s (×2,0) | 30 s | 129 s (×4,3) |
+| dont 26 fiches sans OCR | 421 s | 398 s | 103 s | 81 s |
+| Médiane par fiche | 12,1 s | 12,6 s | 3,8 s | 2,8 s |
+| Détection des pages OCR seule (30 fiches) | 138 s | 83 s | 138 s | 83 s |
+| Valeur + phase, texte identique à la référence (/359) | 359 | 358 | 359 | 358 |
+| Valeur + phase, même nombre (/359) | 359 | 359 | 359 | 359 |
+| Écarts de formatage | 0 | 1 | 0 | 1 |
+| Mauvaise phase · manquantes · erreurs non signalées | 0 · 0 · 0 | 0 · 0 · 0 | 0 · 0 · 0 | 0 · 0 · 0 |
+| Fiches en erreur | 0 | 0 | 0 | 0 |
+| Pages OCR détectées | 25 (4 fiches) | identiques | 25 (4 fiches) | identiques |
+| Liste « À vérifier » avant décision (/359) | 176 | 176 | 261 | 261 |
+
+Écart de formatage : une valeur de la colonne D (« Bene-fits ») d'une fiche ABB lue par OCR. Le PDF imprime le nombre
+sans espace après le signe moins ; RapidOCR le recopie ainsi, alors que le texte de référence, issu de la lecture Apple
+Vision, porte une espace. Même nombre, même phase : la référence n'a pas été modifiée et l'écart reste compté à part.
+
+Sur les 26 fiches sans OCR, les résultats des deux moteurs sont identiques (valeurs, phases, unités, périmètres,
+fiabilité, coefficients, statuts). Les 27 valeurs GWP des pages OCR sont justes et toutes signalées « à vérifier »
+avec les deux moteurs. Hors GWP, sur les pages OCR, RapidOCR ne laisse aucune cellule vide (Apple Vision : 23) mais
+lit 14 valeurs de moins sur deux fiches ABB ; ces indicateurs secondaires n'ont pas été vérifiés à la main.
+
+Défauts corrigés pendant cette étape :
+- la détection des pages OCR appelait toujours Apple Vision : sous Windows, aucune page n'aurait été lue par OCR ;
+- cette détection relisait tout le texte des pages suspectes (703 s sur 30 fiches) : elle ne lit plus que les zones
+  absentes de la couche texte (83 s), avec exactement les mêmes pages détectées sur les 30 fiches ;
+- RapidOCR conserve les options de l'appel précédent : chaque appel les fixe désormais explicitement.
+
+Surcoût restant : la lecture des pages OCR (25 pages sur 4 fiches) est environ 2 fois plus lente qu'avec Apple
+Vision en mode complet et 4 fois en mode rapide. Les fiches sans OCR ne sont pas ralenties. La réutilisation de la
+lecture de détection pour la lecture des valeurs a été examinée et écartée : aucune page OCR du corpus n'a une couche
+texte vide, et les deux lectures ne portent ni sur les mêmes zones ni sur la même résolution.
+
+Choix : Apple Vision reste le moteur par défaut sur Mac ; RapidOCR est utilisé sous Windows et Linux. La référence ne
+valide ni les unités ni les périmètres (identiques entre les deux moteurs).
+
+**Windows : à valider sur un vrai PC.** Installation, lancement par le `.bat`, OCR, sélecteur de dossier, contrôle
+manuel, export et durées n'ont pas encore été testés sous Windows (liste des contrôles dans le README).

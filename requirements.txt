@@ -6,5 +6,8 @@ fastapi==0.162.2
 uvicorn[standard]==0.54.0
 python-multipart==0.0.33
 openpyxl==3.1.5
-# OCR Apple Vision : macOS uniquement. Ailleurs, les pages sans couche texte ne sont pas lues (voir README).
+# OCR des pages sans couche texte : RapidOCR (Windows, Linux ; modèles inclus, sans téléchargement) et
+# Apple Vision sur macOS (moteur par défaut sur Mac). PEP_OCR=rapidocr force RapidOCR.
+rapidocr==3.10.0
+onnxruntime==1.31.1
 ocrmac==1.0.1; sys_platform == "darwin"

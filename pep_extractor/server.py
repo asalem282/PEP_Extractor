@@ -157,16 +157,22 @@ def import_folder(req: FolderReq):
 
 @app.post("/api/choisir-dossier")
 def pick_folder():
-    """Ouvre le sélecteur de dossier de macOS et renvoie le chemin choisi."""
-    if sys.platform != "darwin":
-        raise HTTPException(501, "Sélecteur de dossier disponible sur macOS uniquement : "
-                                 "glissez les PDF ou le dossier dans la fenêtre.")
+    """Ouvre le sélecteur de dossier du système (macOS : Finder ; Windows / Linux : boîte de dialogue Tk)
+    et renvoie le chemin choisi. Le serveur tourne sur l'ordinateur de l'utilisateur : la fenêtre s'ouvre chez lui."""
+    if sys.platform == "darwin":
+        cmd = ["osascript", "-e", 'POSIX path of (choose folder with prompt "Choisir le dossier contenant les fiches PEP")']
+    else:
+        cmd = [sys.executable, "-c",
+               "import tkinter as tk; from tkinter import filedialog; r = tk.Tk(); r.withdraw(); r.attributes('-topmost', True); "
+               "print(filedialog.askdirectory(title='Choisir le dossier contenant les fiches PEP') or '')"]
     try:
-        r = subprocess.run(["osascript", "-e", 'POSIX path of (choose folder with prompt "Choisir le dossier contenant les fiches PEP")'],
-                           capture_output=True, text=True, timeout=300)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     except Exception as e:
         raise HTTPException(500, f"Sélecteur de dossier indisponible : {e}")
     path = r.stdout.strip()
+    if r.returncode != 0 and "tkinter" in (r.stderr or ""):
+        raise HTTPException(501, "Sélecteur de dossier indisponible (module tkinter absent de Python) : "
+                                 "glissez les PDF ou le dossier dans la fenêtre.")
     if r.returncode != 0 or not path:
         return {"path": ""}
     return {"path": path}

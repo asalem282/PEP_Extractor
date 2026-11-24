@@ -142,6 +142,30 @@ class TestEvaluation(unittest.TestCase):
         self.assertEqual(s["correctes"], 7)
         self.assertEqual(s["ecarts_perimetre"], 4)
 
+    def test_ecart_de_formatage_compte_a_part(self):
+        r = self.good()
+        r["a.pdf"]["indicateurs"][3]["valeur_texte"] = "-3,33E+00"  # référence « - 3,33E+00 » : même nombre
+        s = evaluate(self.ref, r)["resume"]
+        self.assertEqual(s["correctes"], 6)                 # correspondance textuelle exacte
+        self.assertEqual(s["ecarts_formatage"], 1)
+        self.assertEqual(s["correctes_numeriquement"], 7)   # même nombre et même phase
+        self.assertEqual(s["valeur_erronee"], 1)            # le texte diffère : l'écart reste visible
+
+    def test_vraie_erreur_n_est_pas_un_ecart_de_formatage(self):
+        r = self.good()
+        r["b.pdf"]["indicateurs"][2]["valeur_texte"] = "7.71E-03"
+        s = evaluate(self.ref, r)["resume"]
+        self.assertEqual((s["ecarts_formatage"], s["correctes_numeriquement"]), (0, 6))
+
+    def test_restriction_aux_fiches_mesurees(self):
+        from pep_extractor.evaluation import restrict
+        sub = restrict(self.ref, {"b.pdf"})
+        self.assertEqual([l["fichier"] for l in sub["lignes"]], ["b.pdf"])
+        self.assertEqual(sub["fiches_exclues"], ["a.pdf"])
+        s = evaluate(sub, {"b.pdf": self.good()["b.pdf"]})["resume"]
+        self.assertEqual((s["n_reference"], s["correctes"], s["manquantes"]), (3, 3, 0))
+        self.assertEqual(len(self.ref["lignes"]), 2)  # la référence d'origine n'est pas modifiée
+
     def test_la_reference_n_est_pas_modifiee(self):
         import copy
         before = copy.deepcopy(self.ref)

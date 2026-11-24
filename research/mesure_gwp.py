@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from pep_extractor.evaluation import GWP_CODES, evaluate, parse_reference  # noqa: E402
+from pep_extractor.evaluation import GWP_CODES, evaluate, parse_reference, restrict  # noqa: E402
 from pep_extractor.review import review_rows  # noqa: E402
 
 
@@ -51,11 +51,14 @@ def main():
     ap.add_argument("--reference", required=True, type=Path)
     ap.add_argument("--resultats", required=True, type=Path)
     a = ap.parse_args()
-    ref = parse_reference(a.reference.read_text("utf-8"))
     durees = json.loads((a.resultats / "durees.json").read_text("utf-8"))
+    mesurees = {n for m in durees["modes"].values() for n in m["par_pdf_s"]}
+    # la référence est limitée aux fiches traitées : un sous-ensemble du corpus ne compte pas les autres comme manquantes
+    ref = restrict(parse_reference(a.reference.read_text("utf-8")), mesurees)
     rapport = {"reference": {"fichier": str(a.reference), "lignes": len(ref["lignes"]),
                              "valeurs": sum(len(l["valeurs"]) for l in ref["lignes"]),
-                             "fiches": len({l["fichier"] for l in ref["lignes"]}), "doublons_ignores": ref["doublons"]},
+                             "fiches": len({l["fichier"] for l in ref["lignes"]}), "doublons_ignores": ref["doublons"],
+                             "fiches_hors_mesure": len(ref["fiches_exclues"])},
                "environnement": {k: durees[k] for k in ("moteur", "machine", "python", "n_pdf")}, "modes": {}}
     for mode, t in durees["modes"].items():
         res = load_mode(a.resultats / mode)
@@ -91,7 +94,9 @@ def to_markdown(r: dict) -> str:
     row("Durée totale (s)", lambda m: m["duree_totale_s"])
     row("Durée médiane par PDF (s)", lambda m: m["duree_mediane_s"])
     row("Durée max (s)", lambda m: f"{m['duree_max_s']} ({m['pdf_le_plus_long']})")
-    row(f"Valeurs correctes (valeur + phase) / {n}", lambda m: m["mesure"]["correctes"])
+    row(f"Valeur + phase : texte identique à la référence / {n}", lambda m: m["mesure"]["correctes"])
+    row(f"Valeur + phase : même nombre (écarts de formatage inclus) / {n}", lambda m: m["mesure"]["correctes_numeriquement"])
+    row("  dont écarts de formatage (espace, signe moins)", lambda m: m["mesure"]["ecarts_formatage"])
     row(f"Valeurs lues correctement / {n}", lambda m: m["mesure"]["valeurs_correctes"])
     row(f"Phases correctement associées / {n}", lambda m: m["mesure"]["phases_correctes"])
     row("Valeurs mal lues", lambda m: m["mesure"]["valeur_erronee"])

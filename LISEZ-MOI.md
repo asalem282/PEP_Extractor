@@ -5,11 +5,18 @@ et les exporte en Excel et CSV. Rien ne quitte cet ordinateur.
 
 ## Lancer
 
-Double-cliquez sur **`Lancer PEP Extractor.command`**. Une fenêtre Terminal s'ouvre (à laisser ouverte),
-puis le navigateur affiche l'application à l'adresse http://127.0.0.1:8756/.
-Au premier lancement sur un autre Mac, les composants s'installent tout seuls (Python 3.11 ou 3.12 requis,
-connexion Internet nécessaire pour l'installation et le téléchargement des modèles de lecture).
-Installation depuis un clone Git, Linux et Windows (expérimental, sans OCR) : voir [README.md](README.md).
+- **Mac** : double-cliquez sur **`Lancer PEP Extractor.command`**.
+- **Windows** : double-cliquez sur **`Lancer PEP Extractor.bat`**. **Windows n'a pas encore été essayé sur un vrai
+  PC** : le code est adapté (OCR RapidOCR, sélecteur de dossier Windows) mais l'installation, l'OCR, le contrôle
+  manuel, l'export et les temps de traitement restent à vérifier (liste des contrôles dans le README,
+  « Essai Windows à faire »). Sur Mac, le moteur OCR de Windows (RapidOCR) a été mesuré sur les 30 fiches de test :
+  mêmes valeurs et phases GWP qu'Apple Vision ; les fiches avec pages OCR sont environ 2 fois plus lentes en mode
+  complet, les autres ne le sont pas (docs/BILAN_TESTS.md).
+
+Une fenêtre de terminal s'ouvre (à laisser ouverte), puis le navigateur affiche l'application à l'adresse
+http://127.0.0.1:8756/. Au premier lancement, les composants s'installent tout seuls (Python 3.11 ou 3.12 requis,
+connexion Internet nécessaire pour l'installation et le téléchargement des modèles de lecture Docling).
+Installation depuis un clone Git et prérequis détaillés : voir [README.md](README.md).
 
 ## Utiliser
 
@@ -41,7 +48,8 @@ Installation depuis un clone Git, Linux et Windows (expérimental, sans OCR) : v
   filets du tableau, colonnes de valeurs alignées. Les valeurs sont recopiées telles quelles.
 - **Lecture IA** (Docling / TableFormer) : seconde lecture indépendante, confrontée à la première, et lecteur des
   tableaux de coefficients à cellules fusionnées.
-- **OCR Apple Vision** pour les pages dont les chiffres ne sont pas dans la couche texte (tableaux vectorisés ou images).
+- **OCR** pour les pages dont les chiffres ne sont pas dans la couche texte (tableaux vectorisés ou images) :
+  Apple Vision sur Mac, RapidOCR sous Windows (le moteur utilisé est indiqué dans chaque résultat).
   Toute valeur issue de l'OCR est marquée « à vérifier ».
 - Aucun calcul : pas d'extrapolation, pas d'application de coefficients, les regroupements de phases sont conservés.
   La somme des phases n'est comparée au total que pour lever une alerte.

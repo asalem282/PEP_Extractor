@@ -46,21 +46,125 @@ def _converter(kind: str):
             return _converters[kind]
         from docling.datamodel.base_models import InputFormat
         from docling.datamodel.pipeline_options import (
-            OcrMacOptions, PdfPipelineOptions, TableFormerMode)
+            OcrMacOptions, PdfPipelineOptions, RapidOcrOptions, TableFormerMode)
         from docling.document_converter import DocumentConverter, PdfFormatOption
 
         o = PdfPipelineOptions()
         o.do_table_structure = True
         o.table_structure_options.mode = TableFormerMode.ACCURATE
         o.table_structure_options.do_cell_matching = True
-        if kind == "ocr":
+        if kind.startswith("ocr"):
             o.do_ocr = True
-            o.ocr_options = OcrMacOptions(force_full_page_ocr=True, lang=["fr-FR", "en-US"])
+            o.ocr_options = (OcrMacOptions(force_full_page_ocr=True, lang=["fr-FR", "en-US"]) if kind == "ocr:vision"
+                             else RapidOcrOptions(force_full_page_ocr=True))
         else:
             o.do_ocr = False
         conv = DocumentConverter(format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=o)})
         _converters[kind] = conv
         return conv
+
+
+OCR_ENGINES = ("vision", "rapidocr")
+
+
+def ocr_engine() -> str:
+    """Moteur OCR : Apple Vision sur macOS (moteur mesuré à l'étape 3), RapidOCR ailleurs (Windows, Linux).
+    PEP_OCR=rapidocr force RapidOCR, y compris sur Mac ; Apple Vision n'est jamais choisi hors macOS."""
+    want = os.environ.get("PEP_OCR", "").strip().lower()
+    if sys.platform != "darwin":
+        return "rapidocr"
+    return want if want in OCR_ENGINES else "vision"
+
+
+def cache_name(digest: str, engine: str) -> str:
+    """Le cache de la lecture IA dépend du moteur OCR (pages OCR) ; le nom historique reste celui d'Apple Vision."""
+    return f"{digest}.v{PARSER_VERSION}.json" if engine == "vision" else f"{digest}.v{PARSER_VERSION}.{engine}.json"
+
+
+def ocr_segments(page: pymupdf.Page, engine: str | None = None, dpi: int = 220) -> list:
+    """Fragments de texte vus par l'OCR : [x0, y0, x1, y1, texte, confiance] en points PDF (origine en haut à gauche)."""
+    return (_vision_segments if (engine or ocr_engine()) == "vision" else _rapid_segments)(page, dpi=dpi)
+
+
+_rapid = None
+_rapid_lock = threading.RLock()
+
+
+def _rapid_engine():
+    """Moteur RapidOCR créé une seule fois et réutilisé (les appels sont sérialisés par _rapid_lock)."""
+    global _rapid
+    with _rapid_lock:
+        if _rapid is None:
+            from rapidocr import RapidOCR
+            _rapid = RapidOCR(params={"Global.log_level": "warning"})
+        return _rapid
+
+
+def _page_image(page: pymupdf.Page, dpi: int):
+    import numpy as np
+    pix = page.get_pixmap(dpi=dpi)
+    return np.ascontiguousarray(np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)[:, :, :3])
+
+
+def _rapid_segments(page: pymupdf.Page, dpi: int = 220) -> list:
+    """OCR RapidOCR (ONNX, modèles fournis avec le paquet : fonctionne hors ligne sous Windows, macOS et Linux)."""
+    img = _page_image(page, dpi)
+    with _rapid_lock:
+        # options explicites : RapidOCR conserve celles de l'appel précédent (lecture ciblée sans détection)
+        res = _rapid_engine()(img, use_det=True, use_cls=True, use_rec=True)
+    k = 72.0 / dpi
+    out = []
+    if res.boxes is None:
+        return out
+    for box, text, conf in zip(res.boxes, res.txts, res.scores):
+        xs, ys = [float(p[0]) * k for p in box], [float(p[1]) * k for p in box]
+        out.append([round(min(xs), 1), round(min(ys), 1), round(max(xs), 1), round(max(ys), 1), text, round(float(conf), 2)])
+    return out
+
+
+def _rapid_read_zones(img, boxes: list) -> list[str]:
+    """Lit seulement les zones données (boîtes en pixels), sans relancer la détection sur toute la page."""
+    eng, out = _rapid_engine(), []
+    h, w = img.shape[:2]
+    for b in boxes:
+        x0, y0 = max(0, int(min(p[0] for p in b))), max(0, int(min(p[1] for p in b)))
+        x1, y1 = min(w, int(max(p[0] for p in b)) + 1), min(h, int(max(p[1] for p in b)) + 1)
+        if x1 - x0 < 2 or y1 - y0 < 2:
+            continue
+        with _rapid_lock:
+            r = eng(img[y0:y1, x0:x1].copy(), use_det=False, use_cls=False, use_rec=True)
+        out.extend(t for t in (r.txts or ()) if t)
+    return out
+
+
+def _covered(box: list, words: list) -> bool:
+    """La zone (en points) est-elle déjà occupée par des mots de la couche texte ? (au moins la moitié de sa largeur)"""
+    x0, y0, x1, y1 = box
+    hgt = max(y1 - y0, 1e-6)
+    spans = sorted((max(x0, w[0]), min(x1, w[2])) for w in words
+                   if min(y1, w[3]) - max(y0, w[1]) >= 0.5 * min(hgt, w[3] - w[1]) and min(x1, w[2]) > max(x0, w[0]))
+    covered, end = 0.0, x0
+    for a, c in spans:
+        a = max(a, end)
+        if c > a:
+            covered, end = covered + c - a, c
+    return covered >= 0.5 * (x1 - x0)
+
+
+def _rapid_hidden_text(page: pymupdf.Page, dpi: int = 150) -> str:
+    """Détection rapide : repère les zones de texte visibles, puis ne lit que celles absentes de la couche texte.
+    Une page sans couche texte est donc lue en entier ; une page dont le texte est déjà dans le PDF n'est pas relue."""
+    img = _page_image(page, dpi)
+    with _rapid_lock:
+        det = _rapid_engine()(img, use_det=True, use_cls=False, use_rec=False)
+    if det.boxes is None:
+        return ""
+    k = 72.0 / dpi
+    words = page.get_text("words")
+    hidden = [b for b in det.boxes
+              if not _covered([min(p[0] for p in b) * k, min(p[1] for p in b) * k, max(p[0] for p in b) * k,
+                               max(p[1] for p in b) * k], words)]
+    return "\n".join(_rapid_read_zones(img, hidden))
 
 
 def _vision_segments(page: pymupdf.Page, dpi: int = 220) -> list:
@@ -188,8 +292,12 @@ def detect_ocr_pages(pdf: pymupdf.Document) -> tuple[list[int], dict[int, dict]]
         if not suspicious:
             continue
         try:
-            segs = _vision_segments(page, dpi=150)
-            seen = "\n".join(x[4] for x in segs)
+            if ocr_engine() == "rapidocr":
+                # RapidOCR : le texte déjà présent dans la couche texte n'est pas relu ; on y ajoute le texte caché
+                seen = layer + "\n" + _rapid_hidden_text(page, dpi=150)
+            else:
+                segs = ocr_segments(page, dpi=150)
+                seen = "\n".join(x[4] for x in segs)
         except Exception as e:  # OCR indisponible : on le signale, sans bloquer
             info[i + 1] = {"error": f"OCR indisponible: {e}"}
             continue
@@ -264,7 +372,7 @@ def load_geometry(pdf: pymupdf.Document, ocr_pages: list[int]) -> list[dict]:
         ocr_segs = []
         if is_ocr:
             try:
-                ocr_segs = _vision_segments(page)
+                ocr_segs = ocr_segments(page)
             except Exception:
                 ocr_segs = []
         layer_words = [[round(w[0], 1), round(w[1], 1), round(w[2], 1), round(w[3], 1), w[4]]
@@ -279,10 +387,15 @@ def load_geometry(pdf: pymupdf.Document, ocr_pages: list[int]) -> list[dict]:
 
 
 def _require_ocr(ocr_pages: list[int]) -> None:
-    """L'OCR (Apple Vision) n'existe que sur macOS : ailleurs, refuser la fiche plutôt que perdre des pages sans alerte."""
-    if ocr_pages and sys.platform != "darwin":
-        raise RuntimeError(f"OCR indisponible hors macOS : {len(ocr_pages)} page(s) sans couche texte exploitable "
-                           f"(p. {', '.join(map(str, ocr_pages))}) ; fiche non traitée, à traiter sur un Mac")
+    """Refuse la fiche plutôt que de perdre sans alerte des pages OCR si aucun moteur OCR n'est installé."""
+    if not ocr_pages:
+        return
+    engine = ocr_engine()
+    try:
+        __import__("ocrmac" if engine == "vision" else "rapidocr")
+    except ImportError:
+        raise RuntimeError(f"OCR indisponible (moteur « {engine} » non installé) : {len(ocr_pages)} page(s) sans couche "
+                           f"texte exploitable (p. {', '.join(map(str, ocr_pages))}) ; fiche non traitée") from None
 
 
 def parse_pdf(path: str | Path, cache_dir: str | Path | None = None, progress=None, fast: bool = False) -> dict:
@@ -304,7 +417,7 @@ def parse_pdf(path: str | Path, cache_dir: str | Path | None = None, progress=No
     cached = None
     cache_file = None
     if cache_dir:
-        cache_file = Path(cache_dir) / f"{digest}.v{PARSER_VERSION}.json"
+        cache_file = Path(cache_dir) / cache_name(digest, ocr_engine())
         # le cache ne contient que la lecture IA du mode complet : le mode rapide ne doit pas la reprendre,
         # sinon il n'est jamais réellement exécuté (le cache reste intact pour un prochain passage complet)
         if cache_file.exists() and not fast:
@@ -333,7 +446,7 @@ def parse_pdf(path: str | Path, cache_dir: str | Path | None = None, progress=No
             with tempfile.TemporaryDirectory() as td:
                 subpath = os.path.join(td, "ocr_pages.pdf")
                 sub.save(subpath)
-                res2 = _converter("ocr").convert(subpath)
+                res2 = _converter("ocr:" + ocr_engine()).convert(subpath)
             pmap = {k + 1: p for k, p in enumerate(ocr_pages)}
             items2, tables2 = _collect(res2.document, pmap, True)
             keep = set(ocr_pages)
@@ -352,6 +465,7 @@ def parse_pdf(path: str | Path, cache_dir: str | Path | None = None, progress=No
     say("Lecture géométrique")
     out ={k: cached[k] for k in ("sha256", "n_pages", "ocr_pages", "ocr_info", "items", "tables")}
     out["file"] = path.name
+    out["moteur_ocr"] = ocr_engine() if cached["ocr_pages"] else ""
     out["mode"] = "rapide (lecture géométrique seule)" if cached.get("fast") else "complet (double lecture)"
     out["pages"] = load_geometry(pdf, cached["ocr_pages"])
     return out

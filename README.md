@@ -9,24 +9,33 @@ L'état des tests est dans [docs/BILAN_TESTS.md](docs/BILAN_TESTS.md).
 
 ## Systèmes pris en charge
 
-| Système | État | Remarques |
-|---|---|---|
-| **macOS, Apple Silicon** | Pris en charge, testé | Configuration de développement et de test (Python 3.12). |
-| macOS, Intel | Non testé | Mêmes instructions ; dépend de la disponibilité des paquets de Docling/PyTorch pour Intel. |
-| Linux | Expérimental, non testé | Pas d'OCR ; pas de sélecteur « Lier un dossier ». |
-| Windows | Expérimental, non testé | Pas d'OCR ; pas de sélecteur « Lier un dossier ». |
+| Système | État | OCR des pages sans couche texte | Remarques |
+|---|---|---|---|
+| **macOS, Apple Silicon** | Pris en charge, testé | Apple Vision (par défaut) ou RapidOCR | Configuration de développement et de test (Python 3.12). |
+| **Windows 10 / 11** | **Prévu, à valider sur un vrai PC** | RapidOCR | Code adapté et mesuré sur Mac avec le même moteur OCR ; aucun essai sur un PC Windows à ce jour (voir « Essai Windows à faire »). |
+| macOS, Intel | Non testé | Apple Vision | Dépend de la disponibilité des paquets Docling / PyTorch pour Intel. |
+| Linux | Non testé, non prioritaire | RapidOCR | Seulement si l'équipe l'utilise. Sélecteur de dossier : paquet `python3-tk`. |
 
-**Limite hors macOS.** L'OCR utilise Apple Vision (`ocrmac`), qui n'existe que sur macOS. Sous Linux et Windows,
-une fiche dont une page n'a pas de couche texte exploitable (tableau vectorisé ou image) est mise **en erreur**
-avec le message « OCR indisponible hors macOS » : elle n'est pas lue partiellement. Dans le corpus de test,
-c'est le cas de 4 fiches sur 30. Traitez ces fiches sur un Mac.
-Le bouton « Lier un dossier de ce Mac » utilise le sélecteur de macOS ; ailleurs, glissez les PDF ou le dossier
+**OCR.** Les pages dont les chiffres ne sont pas dans la couche texte (tableaux vectorisés ou images) sont lues par
+OCR. Sur Mac, le moteur par défaut est Apple Vision (celui mesuré à l'étape 3). Sous Windows et Linux, c'est
+**RapidOCR** (ONNX), dont les modèles (32 Mo) sont fournis avec le paquet Python : aucun téléchargement à l'exécution.
+`PEP_OCR=rapidocr` force RapidOCR sur Mac (comparaison). Toute valeur lue par OCR reste « à vérifier ».
+Mesuré **sur Mac** sur les 30 fiches de test avec RapidOCR : les 359 valeurs GWP de référence ont la bonne valeur et la
+bonne phase (une seule différence de formatage, même nombre), mêmes pages OCR détectées, aucune fiche en erreur,
+résultats identiques sur les 26 fiches sans OCR. Durée totale : 698 s en mode complet (Apple Vision : 572 s) et
+210 s en mode rapide (134 s) ; le surcoût vient des 4 fiches OCR, environ 2 fois plus lentes en mode complet.
+Détails : [docs/BILAN_TESTS.md](docs/BILAN_TESTS.md). Les durées sous Windows n'ont pas encore été mesurées.
+
+**Sélecteur de dossier.** « Lier un dossier de cet ordinateur » ouvre le sélecteur du Finder sur Mac et la boîte de
+dialogue de Windows (module `tkinter`, inclus dans l'installeur python.org) ; sinon, glissez les PDF ou le dossier
 dans la fenêtre.
 
 ## Prérequis
 
 - **Python 3.11 ou 3.12** (3.13 non testé). macOS : `brew install python@3.12` ou https://www.python.org/downloads/.
-  Windows : installeur python.org (le lanceur `py` est installé avec).
+  Windows : installeur 64 bits de python.org, en laissant cochées les options par défaut « py launcher » et
+  « tcl/tk and IDLE » (sélecteur de dossier) ; cocher « Add python.exe to PATH » est facultatif.
+- **Git** pour cloner le dépôt (Windows : https://git-scm.com/download/win), ou téléchargement du dépôt en ZIP.
 - **Connexion Internet au premier lancement** : installation des paquets (environ 1,7 Go avec PyTorch) et
   téléchargement des modèles Docling lors de la première extraction.
 - Environ 3 Go d'espace disque.
@@ -68,13 +77,34 @@ python3.12 lancer.py
 
 Le paquet `python3.12-venv` (ou équivalent) doit être installé. L'ouverture d'un dossier d'export utilise `xdg-open`.
 
-### Windows (expérimental)
+### Windows (à valider sur un vrai PC)
 
-Double-cliquez sur **`Lancer PEP Extractor.bat`**, ou dans un terminal :
+Double-cliquez sur **`Lancer PEP Extractor.bat`**. Il cherche Python 3.12 puis 3.11 (`py -3.12`, `py -3.11`, puis
+`python`), crée `.venv` et installe les dépendances au premier lancement (plusieurs minutes, connexion Internet),
+puis ouvre le navigateur. En cas d'erreur, la fenêtre reste ouverte avec le message. Équivalent dans un terminal :
 
 ```bash
 py -3.12 lancer.py
 ```
+
+Si Windows SmartScreen bloque le `.bat` (fichier téléchargé), choisissez « Informations complémentaires » puis
+« Exécuter quand même ». Le pare-feu peut demander une autorisation : le serveur n'écoute que sur 127.0.0.1.
+
+#### Essai Windows à faire (non réalisé à ce jour)
+
+À faire sur un PC Windows de l'équipe, avant de considérer Windows comme pris en charge :
+
+1. **Clone propre** : `git clone`, puis double-clic sur `Lancer PEP Extractor.bat` ; noter la durée d'installation
+   et l'absence d'erreur.
+2. **Import** : « Lier un dossier de cet ordinateur » (la boîte de dialogue Windows s'ouvre) et glisser-déposer de PDF.
+3. **OCR** : traiter au moins une fiche dont les tableaux sont des images ; le résultat doit indiquer le moteur
+   `rapidocr` et ses valeurs doivent apparaître « à vérifier ».
+4. **Cas difficiles** : une fiche à phases regroupées (ex. C1-C4, B3-B5,B7) et une fiche dont le tableau GWP est
+   réparti sur plusieurs pages.
+5. **Contrôle manuel** : onglet « À vérifier », page source surlignée, « ✓ Valider » et « ✗ Corriger… », lien
+   « Ouvrir le PDF à la page N ».
+6. **Export** : générer l'export, ouvrir le classeur Excel et la feuille `Controle_GWP`, « Ouvrir le dossier ».
+7. **Temps** : durée de traitement par fiche, à comparer à celles du Mac (docs/BILAN_TESTS.md).
 
 ### Installation manuelle (tous systèmes)
 

@@ -76,8 +76,6 @@ def main() -> None:
         print(f"PEP Extractor est déjà démarré : {url}")
         webbrowser.open(url)
         return
-    if sys.platform != "darwin":
-        print("Attention : hors macOS, les pages sans couche texte (OCR) ne sont pas lues ; ces fiches finissent en erreur.")
     print(f"Démarrage sur {url} (laissez cette fenêtre ouverte ; Ctrl+C pour arrêter)…")
 
     def open_when_ready():

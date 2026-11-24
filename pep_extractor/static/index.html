@@ -239,7 +239,7 @@ function renderFiches(keep){
       <div class="row" style="justify-content:center;margin-top:10px">
         <button class="btn" id="bFiles">Ajouter des fichiers PDF…</button>
         <button class="btn" id="bDir">Ajouter un dossier complet…</button>
-        <button class="btn" id="bNative" title="Les fichiers restent à leur emplacement : rien n'est copié. Recommandé pour plusieurs centaines de fiches.">Lier un dossier de ce Mac (sans copie)…</button>
+        <button class="btn" id="bNative" title="Les fichiers restent à leur emplacement : rien n'est copié. Recommandé pour plusieurs centaines de fiches.">Lier un dossier de cet ordinateur (sans copie)…</button>
       </div></div>
     <div class="row" style="margin-top:14px">
       <button class="btn primary" id="bRun" ${t.actif||!(c["en attente"]>0)?"disabled":""}>Lancer l'extraction (${c["en attente"]||0} en attente)</button>
@@ -576,7 +576,7 @@ async function renderExports(){
       <button class="btn" id="bOpenAll">Ouvrir le dossier des exports</button><span class="muted">${esc(e.dossier_exports)}</span></div></div>
     <div class="card"><h2>Exports déjà générés</h2>${S.exports.length?`<table><thead><tr><th>Date</th><th>Fiches</th><th>Valeurs d'indicateurs</th><th>Fichiers</th><th></th></tr></thead><tbody>
       ${S.exports.map(x=>`<tr><td>${esc(x.date)}</td><td>${x.fiches}</td><td>${x.lignes?.Indicateurs??""}</td>
-        <td><a href="/api/exports/fichier?path=${encodeURIComponent(x.excel)}">Classeur Excel</a> · ${x.csv.map(c=>`<a href="/api/exports/fichier?path=${encodeURIComponent(c)}">${esc(c.split("/").pop())}</a>`).join(" · ")}</td>
+        <td><a href="/api/exports/fichier?path=${encodeURIComponent(x.excel)}">Classeur Excel</a> · ${x.csv.map(c=>`<a href="/api/exports/fichier?path=${encodeURIComponent(c)}">${esc(c.split(/[\\/]/).pop())}</a>`).join(" · ")}</td>
         <td><button class="btn small" data-open="${esc(x.dossier)}">Ouvrir le dossier</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Aucun export pour l'instant.</div>`}</div>`;
   $("#bExp").onclick = async ev => { ev.target.disabled=true; ev.target.textContent="Export en cours…";
     try{ const r = await post("/api/exporter",{}); toast(`Export terminé : ${r.fiches} fiche(s)`); }catch(err){ toast(err.message); } renderExports(); };
@@ -585,7 +585,7 @@ async function renderExports(){
 }
 function renderAide(){
   $("#main").innerHTML = `<div class="card" style="max-width:900px"><h1>Comment utiliser PEP Extractor</h1>
-  <ol style="line-height:1.9"><li><b>Importer</b> : glissez des PDF ou un dossier dans l'onglet « Fiches » (ou « Lier un dossier de ce Mac » pour un grand volume, sans copie).</li>
+  <ol style="line-height:1.9"><li><b>Importer</b> : glissez des PDF ou un dossier dans l'onglet « Fiches » (ou « Lier un dossier de cet ordinateur » pour un grand volume, sans copie).</li>
   <li><b>Lancer l'extraction</b> : le bouton vert traite toutes les fiches en attente ; la barre indique l'avancement et le temps restant.</li>
   <li><b>Contrôler</b> : cliquez sur une fiche. Chaque donnée cliquée s'affiche surlignée dans la page du PDF d'où elle vient.</li>
   <li><b>Valider</b> : une fois la valeur comparée au PDF, marquez-la <b>✓ conforme</b> ou <b>✗ erronée</b> (vous pouvez alors noter la valeur correcte). Au clavier : <kbd>V</kbd>, <kbd>X</kbd>, et <kbd>↑</kbd> <kbd>↓</kbd> pour passer à la valeur suivante. Recliquer retire la marque. Vos validations sont conservées quand la fiche est retraitée et figurent dans les exports ; la valeur extraite n'est jamais écrasée.</li>

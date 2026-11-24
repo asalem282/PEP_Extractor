@@ -32,6 +32,7 @@ def process_pdf(path: str | Path, cache_dir: str | Path | None = None, progress=
         res["erreur"] = traceback.format_exc()[-1500:]
         return res
     res.update({"sha256": doc["sha256"], "n_pages": doc["n_pages"], "pages_ocr": doc["ocr_pages"], "mode": doc["mode"],
+                "moteur_ocr": doc.get("moteur_ocr", ""),
                 "pages": [{"no": p["no"], "largeur": p["width"], "hauteur": p["height"], "ocr": p["ocr"]} for p in doc["pages"]]})
     W = res["avertissements"]
     try:

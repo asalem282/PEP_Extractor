@@ -51,6 +51,23 @@ def parse_reference(text: str) -> dict:
     return {"lignes": lignes, "doublons": doublons}
 
 
+def _num(text) -> float | None:
+    """Nombre écrit, sans tenir compte des espaces ni du signe moins typographique (« - 3,33E+00 » = « -3,33E+00 »)."""
+    if not text:
+        return None
+    t = str(text).replace("\u2212", "-").replace("\u2013", "-").replace(" ", "").replace("\u00a0", "").replace(",", ".")
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
+def restrict(reference: dict, files: set) -> dict:
+    """Référence limitée aux fiches effectivement mesurées (sous-ensemble du corpus). Les fiches écartées sont listées."""
+    return {"lignes": [l for l in reference["lignes"] if l["fichier"] in files], "doublons": reference.get("doublons", 0),
+            "fiches_exclues": sorted({l["fichier"] for l in reference["lignes"]} - set(files))}
+
+
 def _phase_key(v: dict) -> tuple:
     return phase_tag(v), (v.get("phase_originale") or "")[:38]
 
@@ -132,9 +149,14 @@ def evaluate(reference: dict, results: dict) -> dict:
     cnt = Counter(d["resultat"] for d in details)
     found = [d for d in details if d["resultat"] != "manquante"]
     erreurs = [d for d in details if d["resultat"] in ("valeur_erronee", "phase_erronee")]
+    formatage = [d for d in details if d["resultat"] == "valeur_erronee" and _num(d["attendu"]) is not None
+                 and _num(d["attendu"]) == _num(d["obtenu"])]
+    for d in formatage:
+        d["ecart_de_formatage"] = True
     resume = {
         "n_reference": n, "n_lignes_reference": len(reference["lignes"]), "doublons_reference": reference.get("doublons", 0),
-        "correctes": cnt["correcte"], "valeurs_correctes": cnt["correcte"] + cnt["phase_erronee"],
+        "correctes": cnt["correcte"], "ecarts_formatage": len(formatage),
+        "correctes_numeriquement": cnt["correcte"] + len(formatage), "valeurs_correctes": cnt["correcte"] + cnt["phase_erronee"],
         "phases_correctes": cnt["correcte"] + cnt["valeur_erronee"],
         "valeur_erronee": cnt["valeur_erronee"], "phase_erronee": cnt["phase_erronee"], "manquantes": cnt["manquante"],
         "corrections_necessaires": cnt["valeur_erronee"] + cnt["phase_erronee"] + cnt["manquante"],
