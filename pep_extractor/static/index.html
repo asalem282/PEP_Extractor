@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PEP Extractor</title>
+<style>
+:root{
+  --bg:#f4f6f5; --panel:#fff; --ink:#17211e; --muted:#5d6b66; --line:#dfe5e2; --brand:#1f4e46; --brand-2:#2f7566;
+  --ok:#1d7a4f; --ok-bg:#e3f4ea; --warn:#9a6200; --warn-bg:#fff1cf; --err:#b3261e; --err-bg:#fde5e3;
+  --info:#27557c; --info-bg:#e4eef7; --wait:#5d6b66; --wait-bg:#eceff0; --hl:#fff6d6; --radius:10px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+header{background:var(--brand);color:#fff;display:flex;align-items:center;gap:28px;padding:0 22px;height:54px;position:sticky;top:0;z-index:20}
+header .logo{font-weight:700;font-size:17px;letter-spacing:.2px;display:flex;align-items:center;gap:10px}
+header .logo span{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:7px;background:#fff;color:var(--brand);font-size:13px;font-weight:800}
+nav{display:flex;gap:4px;height:100%}
+nav button{background:none;border:0;color:#cfe3dd;padding:0 14px;cursor:pointer;border-bottom:3px solid transparent;height:100%}
+nav button.on{color:#fff;border-bottom-color:#fff;font-weight:600}
+nav button:hover{color:#fff}
+header .local{margin-left:auto;font-size:12px;color:#cfe3dd}
+main{padding:20px 22px 60px;max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px}
+h1{font-size:19px;margin:0 0 4px} h2{font-size:15px;margin:0 0 10px} .sub{color:var(--muted);margin:0 0 12px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 13px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#b9c5c0;background:#fafcfb}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--brand-2)}
+.btn.danger{color:var(--err)} .btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.small{padding:3px 9px;font-size:12.5px}
+.drop{border:2px dashed #b9c9c3;border-radius:var(--radius);padding:22px;text-align:center;color:var(--muted);background:#fbfcfc;transition:.15s}
+.drop.over{border-color:var(--brand-2);background:#eef6f3;color:var(--ink)}
+.drop strong{color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;cursor:pointer}
+.stat.on{outline:2px solid var(--brand-2)}
+.stat b{display:block;font-size:22px} .stat span{color:var(--muted);font-size:12.5px}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip.ok{background:var(--ok-bg);color:var(--ok)} .chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.err{background:var(--err-bg);color:var(--err)} .chip.wait{background:var(--wait-bg);color:var(--wait)}
+.chip.run{background:var(--info-bg);color:var(--info)} .chip.info{background:var(--info-bg);color:var(--info)}
+table{border-collapse:collapse;width:100%}
+th{position:sticky;top:0;background:#f0f3f2;text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:2}
+td{padding:6px 9px;border-bottom:1px solid #edf0ef;vertical-align:top}
+tbody tr:hover{background:#f7faf9} tr.sel{background:var(--hl)!important}
+tr.click{cursor:pointer} td.sel{background:var(--hl)!important;outline:2px solid #e0b100}
+td.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+td.muted,.muted{color:var(--muted)}
+.scroll{overflow:auto;max-height:calc(100vh - 330px);border:1px solid var(--line);border-radius:8px}
+.progress{height:10px;background:#e3e9e6;border-radius:99px;overflow:hidden;flex:1;min-width:200px}
+.progress i{display:block;height:100%;background:var(--brand-2);transition:width .4s}
+input[type=text],input[type=search],select{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#fff}
+input[type=search]{min-width:230px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 12px;flex-wrap:wrap}
+.tabs button{background:none;border:0;padding:8px 13px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--brand);border-bottom-color:var(--brand);font-weight:600}
+.tabs .n{font-size:11.5px;background:#e9eeec;border-radius:99px;padding:0 6px;margin-left:5px;color:var(--muted)}
+.split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,.9fr);gap:16px;align-items:start}
+.viewer{position:sticky;top:70px}
+.viewer img{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
+.viewer .bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.kv{display:grid;grid-template-columns:230px 1fr;gap:0}
+.kv>div{padding:7px 9px;border-bottom:1px solid #edf0ef}
+.kv .k{color:var(--muted)} .kv .v small{display:block;color:var(--muted);margin-top:2px}
+.alert{padding:7px 11px;border-radius:8px;margin-bottom:6px;display:flex;gap:9px}
+.alert.erreur{background:var(--err-bg);color:#7a1a14} .alert.alerte{background:var(--warn-bg);color:#6b4500} .alert.info{background:var(--info-bg);color:#1c3f5d}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:5px;padding:0 5px;color:var(--muted);white-space:nowrap}
+.empty{padding:34px;text-align:center;color:var(--muted)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#17211e;color:#fff;padding:10px 16px;border-radius:9px;z-index:50;max-width:80vw}
+a{color:var(--brand-2)}
+details summary{cursor:pointer;color:var(--muted)}
+.gwp th,.gwp td{text-align:right} .gwp th:first-child,.gwp td:first-child{text-align:left}
+td.vok{background:var(--ok-bg)!important} td.vko{background:var(--err-bg)!important;text-decoration:line-through}
+.vb{border:1px solid var(--line);background:#fff;border-radius:6px;padding:1px 7px;cursor:pointer;font-size:13px;line-height:1.5}
+.vb:hover{border-color:#8fa39b} .vb.on.ok{background:var(--ok);border-color:var(--ok);color:#fff} .vb.on.ko{background:var(--err);border-color:var(--err);color:#fff}
+.vcell{white-space:nowrap}
+.selbox{border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-bottom:8px;background:#fbfcfc}
+.selbox .big{font:600 20px ui-monospace,SFMono-Regular,Menlo,monospace;margin:2px 0 6px}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:11px;background:#fff}
+.rawt td{border:1px solid #e3e8e6;font-size:12.5px;padding:3px 6px} .rawt tr.h td{background:#f0f3f2;font-weight:600}
+@media (max-width:1100px){.split{grid-template-columns:1fr}.viewer{position:static}.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span>PEP</span>PEP Extractor</div>
+  <nav id="nav">
+    <button data-v="fiches" class="on">Fiches</button>
+    <button data-v="exports">Exports Excel / CSV</button>
+    <button data-v="aide">Aide</button>
+  </nav>
+  <div class="local">Application locale · vos documents restent sur cet ordinateur</div>
+</header>
+<main id="main"></main>
+<input type="file" id="pickFiles" accept="application/pdf,.pdf" multiple hidden>
+<input type="file" id="pickDir" webkitdirectory directory multiple hidden>
+<script>
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const api = async (url, opt) => {
+  const r = await fetch(url, opt);
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m } catch(e){}; throw new Error(m); }
+  return r.json();
+};
+const post = (url, body) => api(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body||{})});
+const S = {view:"fiches", fiches:[], etat:null, filtre:"tous", q:"", doc:null, res:null, tab:"synthese", sel:null, page:1,
+           fInd:{q:"", verif:false, code:""}, limit:400, mode:"complet", exports:[]};
+let toastT;
+function toast(m){ let t=$(".toast"); if(!t){t=document.createElement("div");t.className="toast";document.body.appendChild(t)} t.textContent=m; clearTimeout(toastT); toastT=setTimeout(()=>t.remove(),4200); }
+const chip = s => { const c = {"ok":"ok","à vérifier":"warn","erreur":"err","en attente":"wait","en cours":"run"}[s]||"wait"; return `<span class="chip ${c}">${esc(s)}</span>`; };
+const fia = s => s==="élevée" ? `<span class="chip ok">élevée</span>` : s==="à vérifier" ? `<span class="chip warn">à vérifier</span>` : `<span class="chip wait">${esc(s||"—")}</span>`;
+// ---------------------------------------------------------------- validation manuelle des valeurs
+const vkey = v => `${v.page}|${v.bbox ? Math.floor(v.bbox[0])+","+Math.floor(v.bbox[1]) : v.table_id+"/"+v.ligne+"/"+v.colonne}|${v.valeur_texte ?? ""}`;
+const isGwp = v => ["GWP-total","GWP"].includes(v.indicateur_code);
+const vst = v => (S.val||{})[vkey(v)];
+const fiaV = v => { const x = vst(v); return !x ? fia(v.fiabilite) : x.etat==="validée" ? `<span class="chip ok">✓ validée</span>`
+  : `<span class="chip err">✗ erronée${x.correction?` → ${esc(x.correction)}`:""}</span>`; };
+const vbtns = v => { const x = vst(v), k = esc(vkey(v)); return `<button class="vb ok ${x?.etat==="validée"?"on":""}" data-va="ok" data-vk="${k}" title="Valeur conforme au PDF (touche V)">✓</button>
+  <button class="vb ko ${x?.etat==="erronée"?"on":""}" data-va="ko" data-vk="${k}" title="Valeur fausse (touche X)">✗</button>`; };
+async function setVal(keys, etat, ask){
+  let correction = "";
+  if(etat==="erronée" && ask){
+    const c = prompt("Valeur correcte lue dans le PDF (facultatif — laissez vide pour seulement signaler l'erreur) :", "");
+    if(c===null) return false; correction = c.trim();
+  }
+  try{
+    const r = await post(`/api/fiches/${S.doc.id}/valider`, {items: keys.map(k => ({cle:k, etat, correction}))});
+    S.val = r.validations; paintVal(); return true;
+  }catch(e){ toast(e.message); return false; }
+}
+// bascule : recliquer sur l'état déjà actif retire la validation
+const toggleVal = (v, etat) => setVal([vkey(v)], vst(v)?.etat===etat ? "" : etat, true);
+function paintVal(){
+  const b = $("#tabBody"); if(!b) return;
+  b.querySelectorAll("[data-k]").forEach(el => { const v = S.byKey.get(el.dataset.k); if(!v) return; const x = vst(v);
+    if(el.tagName==="TD"){ el.classList.toggle("vok", x?.etat==="validée"); el.classList.toggle("vko", x?.etat==="erronée");
+      el.title = x?.etat==="erronée" && x.correction ? "Valeur correcte saisie : "+x.correction : v.alertes.join(" · "); }
+    else { const c = el.querySelector(".vcell"); if(c) c.innerHTML = vbtns(v); const f = el.querySelector(".fcell"); if(f) f.innerHTML = fiaV(v); } });
+  b.querySelectorAll("[data-vline]").forEach(td => { const vs = td.dataset.vline.split("\u0001").map(k => S.byKey.get(k)).filter(Boolean);
+    const n = vs.filter(v => vst(v)?.etat==="validée").length, e = vs.filter(v => vst(v)?.etat==="erronée").length;
+    td.innerHTML = (n===vs.length ? `<span class="chip ok">✓ validée</span>` : e ? `<span class="chip err">${e} erronée(s)</span>` : fia(td.dataset.worst))
+      + ` <button class="vb" data-vall title="Valider toutes les valeurs de cette ligne">${n===vs.length?"Retirer":"Valider la ligne"}</button>`;
+    td.querySelector("[data-vall]").onclick = ev => { ev.stopPropagation(); setVal(vs.map(vkey), n===vs.length ? "" : "validée"); }; });
+  b.querySelectorAll("[data-va]").forEach(bt => bt.onclick = ev => { ev.stopPropagation(); const v = S.byKey.get(bt.dataset.vk); if(v) toggleVal(v, bt.dataset.va==="ok"?"validée":"erronée"); });
+  const all = S.res.indicateurs.filter(isGwp), nv = all.filter(v => vst(v)?.etat==="validée").length, ne = all.filter(v => vst(v)?.etat==="erronée").length;
+  const rest = all.filter(v => v.fiabilite!=="élevée" && vst(v)?.etat!=="validée").length;
+  const c = $("#vcount"); if(c){ c.textContent = all.length ? `${all.length} valeur(s) · ${rest} à contrôler · ${nv} validée(s)${ne?` · ${ne} erronée(s)`:""}` : "non trouvé";
+    c.style.color = !all.length || rest || ne ? "var(--warn)" : "var(--ok)"; }
+  drawSel();
+}
+function drawSel(){
+  const box = $("#selBox"); if(!box) return; const v = S.cur;
+  if(!v){ box.innerHTML = ""; box.style.display = "none"; return; }
+  const x = vst(v); box.style.display = "";
+  box.innerHTML = `<div class="muted">${esc(v.indicateur_original||v.cles_ligne||"")} ${v.indicateur_code?`<span class="tag">${esc(v.indicateur_code)}</span>`:""} · ${esc(v.phase_originale||v.entete_colonne||"")} ${esc(v.module||(v.module_deduit?v.module_deduit+"*":""))} · ${esc(v.unite||"")}</div>
+    <div class="big">${esc(v.valeur_texte||"— (vide)")}</div>
+    <div class="row" style="gap:8px"><button class="btn small ${x?.etat==="validée"?"primary":""}" id="sOk">✓ Conforme au PDF <kbd>V</kbd></button>
+      <button class="btn small danger" id="sKo">✗ Erronée <kbd>X</kbd></button>
+      ${x?`<span>${fiaV(v)} <span class="muted">${esc(x.date||"")}</span></span>`:`<span class="muted">non contrôlée</span>`}
+      <span class="muted" style="margin-left:auto"><kbd>↑</kbd> <kbd>↓</kbd> valeur suivante</span></div>`;
+  $("#sOk").onclick = () => toggleVal(v, "validée"); $("#sKo").onclick = () => toggleVal(v, "erronée");
+}
+function moveSel(d){
+  const els = [...document.querySelectorAll("#tabBody [data-k]")]; if(!els.length) return;
+  const i = S.cur ? els.findIndex(e => e.dataset.k===vkey(S.cur)) : -1;
+  const n = els[Math.max(0, Math.min(els.length-1, i+d))]; if(n){ n.click(); n.scrollIntoView({block:"nearest"}); }
+}
+document.addEventListener("keydown", async ev => {
+  if(S.view!=="fiche" || !S.res || ev.metaKey || ev.ctrlKey || ev.altKey || /INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)) return;
+  const k = ev.key.toLowerCase();
+  if(k==="arrowdown" || k==="arrowright"){ ev.preventDefault(); moveSel(1); }
+  else if(k==="arrowup" || k==="arrowleft"){ ev.preventDefault(); moveSel(-1); }
+  else if(S.cur && k==="v"){ ev.preventDefault(); if(await setVal([vkey(S.cur)], "validée")) moveSel(1); }
+  else if(S.cur && k==="x"){ ev.preventDefault(); if(await setVal([vkey(S.cur)], "erronée", true)) moveSel(1); }
+});
+const fmtDur = s => s==null ? "" : s<90 ? Math.round(s)+" s" : s<5400 ? Math.round(s/60)+" min" : (s/3600).toFixed(1)+" h";
+
+// ---------------------------------------------------------------- données
+async function refresh(){
+  try{
+    const [e, f] = await Promise.all([api("/api/etat"), api("/api/fiches")]);
+    const sig = JSON.stringify([e.traitement.actif, e.traitement.faits, e.traitement.courant, e.traitement.etape, e.traitement.arret_demande, e.compte, f.map(x=>[x.id,x.status,x.message,x.pep_id,x.n_valides,x.n_errones,(x.stats.gwp||{}).reste_a_controler])]);
+    S.etat = e; S.fiches = f;
+    if (S.view==="fiches" && sig !== S.sig) { S.sig = sig; renderFiches(true); }
+  }catch(err){ /* serveur momentanément occupé */ }
+}
+setInterval(()=>{ if(S.etat && (S.etat.traitement.actif || S.view==="fiches")) refresh(); }, 1600);
+
+async function upload(fileList){
+  const files = [...fileList].filter(f => f.name.toLowerCase().endsWith(".pdf"));
+  if(!files.length){ toast("Aucun fichier PDF dans la sélection"); return; }
+  let add=0, dup=0, rej=[];
+  for(let i=0;i<files.length;i+=15){
+    const fd = new FormData(); files.slice(i,i+15).forEach(f => fd.append("files", f, f.name));
+    toast(`Import en cours… ${Math.min(i+15,files.length)} / ${files.length}`);
+    try{ const r = await api("/api/import",{method:"POST",body:fd}); add+=r.ajoutes; dup+=r.deja_presents; rej=rej.concat(r.rejetes); }
+    catch(e){ toast("Import interrompu : "+e.message); break; }
+  }
+  toast(`${add} fiche(s) ajoutée(s)` + (dup?`, ${dup} déjà présente(s)`:"") + (rej.length?`, ${rej.length} rejetée(s)`:""));
+  refresh();
+}
+async function pickFolderNative(){
+  try{
+    toast("Choisissez un dossier dans la fenêtre qui s'ouvre…");
+    const r = await post("/api/choisir-dossier");
+    if(!r.path) return;
+    const x = await post("/api/import-dossier",{path:r.path, recursive:true});
+    toast(`${x.ajoutes} fiche(s) ajoutée(s) depuis ${x.dossier}` + (x.deja_presents?` (${x.deja_presents} déjà présentes)`:""));
+    refresh();
+  }catch(e){ toast(e.message); }
+}
+async function lancer(ids){
+  const r = await post("/api/traiter",{ids: ids||null, mode:S.mode});
+  toast(r.lance ? `Extraction lancée sur ${r.nombre} fiche(s)` : r.raison);
+  refresh();
+}
+
+// ---------------------------------------------------------------- vue : liste des fiches
+function renderFiches(keep){
+  const m = $("#main"); const e = S.etat || {traitement:{},compte:{}}; const t = e.traitement, c = e.compte;
+  const scroll = keep && $("#listScroll") ? $("#listScroll").scrollTop : 0;
+  const q = S.q.toLowerCase();
+  const rows = S.fiches.filter(f => (S.filtre==="tous" || f.status===S.filtre) &&
+      (!q || (f.filename+" "+f.pep_id+" "+f.fabricant+" "+f.produit).toLowerCase().includes(q)));
+  const pct = t.actif && t.total ? Math.round(100*t.faits/t.total) : 0;
+  const stat = (k,l) => `<div class="stat ${S.filtre===k?"on":""}" data-f="${k}"><b>${k==="tous"?(c.total||0):(c[k]||0)}</b><span>${l}</span></div>`;
+  m.innerHTML = `
+  <div class="card">
+    <h1>Fiches PEP</h1><p class="sub">Importez vos fiches PDF, lancez l'extraction, puis contrôlez et exportez les données.</p>
+    <div class="drop" id="drop"><strong>Glissez-déposez ici des fichiers PDF ou un dossier</strong><br>ou
+      <div class="row" style="justify-content:center;margin-top:10px">
+        <button class="btn" id="bFiles">Ajouter des fichiers PDF…</button>
+        <button class="btn" id="bDir">Ajouter un dossier complet…</button>
+        <button class="btn" id="bNative" title="Les fichiers restent à leur emplacement : rien n'est copié. Recommandé pour plusieurs centaines de fiches.">Lier un dossier de ce Mac (sans copie)…</button>
+      </div></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" id="bRun" ${t.actif||!(c["en attente"]>0)?"disabled":""}>Lancer l'extraction (${c["en attente"]||0} en attente)</button>
+      <label class="muted">Mode <select id="mode">
+        <option value="complet" ${S.mode==="complet"?"selected":""}>Complet – double lecture (recommandé)</option>
+        <option value="rapide" ${S.mode==="rapide"?"selected":""}>Rapide – lecture géométrique seule</option></select></label>
+      ${t.actif ? `<div class="progress"><i style="width:${pct}%"></i></div>
+        <span><b>${t.faits} / ${t.total}</b> · ${esc(t.courant||"")} <span class="muted">${esc(t.etape||"")}${t.reste_s?` · reste env. ${fmtDur(t.reste_s)}`:""}</span></span>
+        <button class="btn small danger" id="bStop">${t.arret_demande?"Arrêt après la fiche en cours…":"Arrêter"}</button>` : ""}
+    </div>
+  </div>
+  <div class="stats">${stat("tous","Fiches")}${stat("ok","GWP-total fiable ou validé")}${stat("à vérifier","GWP-total à vérifier")}${stat("erreur","En erreur")}${stat("en attente","En attente")}</div>
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <input type="search" id="q" placeholder="Rechercher (fichier, identifiant, fabricant, produit)" value="${esc(S.q)}">
+      <span class="muted">${rows.length} fiche(s) affichée(s)</span>
+      <span style="margin-left:auto"></span>
+      <button class="btn small" id="bRedoAll" ${t.actif||!S.fiches.length?"disabled":""}>Tout retraiter</button>
+      <button class="btn small" id="bGoExport" ${S.fiches.some(f=>["ok","à vérifier"].includes(f.status))?"":"disabled"}>Exporter…</button>
+    </div>
+    ${rows.length ? `<div class="scroll" id="listScroll"><table><thead><tr><th>Fichier</th><th>Identifiant PEP</th><th>Fabricant</th><th>Produit</th><th>Statut GWP</th><th title="Nombre de valeurs GWP-total extraites (toutes phases, tous tableaux)">Valeurs GWP</th><th title="Valeurs GWP-total à contrôler et pas encore validées">À contrôler</th><th>Validées</th><th></th></tr></thead><tbody>
+      ${rows.map(f => { const s=f.stats||{}, g=s.gwp||{}; return `<tr class="click" data-id="${f.id}">
+        <td><b>${esc(f.filename)}</b>${f.message?`<br><span class="muted">${esc(f.message)}</span>`:""}</td>
+        <td>${esc(f.pep_id||"")}</td><td>${esc(f.fabricant||"")}</td><td>${esc((f.produit||"").slice(0,70))}</td>
+        <td>${chip(f.status)}</td><td class="num">${g.n??""}</td>
+        <td class="num">${g.reste_a_controler? `<b style="color:var(--warn)">${g.reste_a_controler}</b>`:(g.reste_a_controler===0?"0":"")}</td>
+        <td class="num">${g.n?`<span style="color:${g.validees===g.n?"var(--ok)":"inherit"}">${g.validees} / ${g.n}</span>`:""}${g.erronees?` <b style="color:var(--err)">✗${g.erronees}</b>`:""}</td>
+        <td style="white-space:nowrap"><button class="btn small" data-redo="${f.id}" ${t.actif?"disabled":""}>Retraiter</button>
+            <button class="btn small danger" data-del="${f.id}" ${t.actif?"disabled":""}>Retirer</button></td></tr>`}).join("")}
+      </tbody></table></div>` : `<div class="empty">${S.fiches.length?"Aucune fiche ne correspond à ce filtre.":"Aucune fiche pour l'instant. Commencez par importer des PDF ci-dessus."}</div>`}
+  </div>`;
+  if($("#listScroll")) $("#listScroll").scrollTop = scroll;
+  $("#bFiles").onclick = () => $("#pickFiles").click();
+  $("#bDir").onclick = () => $("#pickDir").click();
+  $("#bNative").onclick = pickFolderNative;
+  $("#bRun").onclick = () => lancer();
+  $("#mode").onchange = e => S.mode = e.target.value;
+  if($("#bStop")) $("#bStop").onclick = async()=>{ await post("/api/arreter"); refresh(); };
+  $("#bRedoAll").onclick = async()=>{ if(confirm("Relancer l'extraction de toutes les fiches ?")){ const r=await post("/api/tout-retraiter",{mode:S.mode}); toast(r.lance?`Extraction relancée sur ${r.nombre} fiche(s)`:r.raison); refresh(); } };
+  $("#bGoExport").onclick = () => go("exports");
+  const qi = $("#q"); qi.oninput = () => { S.q = qi.value; renderFiches(); const n=$("#q"); n.focus(); n.setSelectionRange(n.value.length,n.value.length); };
+  m.querySelectorAll(".stat").forEach(el => el.onclick = () => { S.filtre = el.dataset.f; renderFiches(); });
+  m.querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = ev => { if(ev.target.closest("button")) return; openDoc(+tr.dataset.id); });
+  m.querySelectorAll("[data-redo]").forEach(b => b.onclick = () => lancer([+b.dataset.redo]));
+  m.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if(!confirm("Retirer cette fiche de l'application ? (Le PDF d'origine n'est pas supprimé.)")) return;
+    try{ await post("/api/supprimer",{ids:[+b.dataset.del]}); refresh(); }catch(e){ toast(e.message); } });
+  const d = $("#drop");
+  d.ondragover = e => { e.preventDefault(); d.classList.add("over"); };
+  d.ondragleave = () => d.classList.remove("over");
+  d.ondrop = async e => { e.preventDefault(); d.classList.remove("over"); upload(await droppedFiles(e.dataTransfer)); };
+}
+async function droppedFiles(dt){
+  const out = []; const items = [...(dt.items||[])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if(!items.length) return [...dt.files];
+  const walk = async en => {
+    if(en.isFile){ await new Promise(r => en.file(f => { out.push(f); r(); }, r)); }
+    else if(en.isDirectory){ const rd = en.createReader(); let batch;
+      do { batch = await new Promise(r => rd.readEntries(r, () => r([]))); for(const x of batch) await walk(x); } while(batch.length); }
+  };
+  for(const en of items) await walk(en);
+  return out;
+}
+$("#pickFiles").onchange = e => { upload(e.target.files); e.target.value=""; };
+$("#pickDir").onchange = e => { upload(e.target.files); e.target.value=""; };
+
+// ---------------------------------------------------------------- vue : une fiche
+async function openDoc(id){
+  try{
+    const r = await api("/api/fiches/"+id);
+    S.doc = r.document; S.res = r.resultat; S.val = r.validations||{}; S.cur = null;
+    S.byKey = new Map(r.resultat ? [...r.resultat.indicateurs, ...r.resultat.coefficients].map(v => [vkey(v), v]) : []); S.trace = r.trace_erreur; S.tab="gwp"; S.sel=null; S.page=1; S.limit=400;
+    S.fInd={q:"",verif:false,code:""}; S.view="fiche"; renderDoc(); window.scrollTo(0,0);
+  }catch(e){ toast(e.message); }
+}
+function showAt(page, bbox, key){ S.cur = key ? S.byKey.get(key)||null : null; S.page = page||1; S.sel = bbox ? bbox.join(",") : null; drawViewer(); }
+function drawViewer(){
+  const v = $("#viewer"); if(!v || !S.res) return;
+  const n = S.res.n_pages||1; S.page = Math.max(1, Math.min(n, S.page));
+  const ocr = (S.res.pages_ocr||[]).includes(S.page);
+  v.innerHTML = `<div class="bar"><button class="btn small" id="pPrev" ${S.page<=1?"disabled":""}>◀</button>
+    <b>Page ${S.page} / ${n}</b><button class="btn small" id="pNext" ${S.page>=n?"disabled":""}>▶</button>
+    ${ocr?`<span class="chip warn">page lue par OCR</span>`:""}
+    <a style="margin-left:auto" href="/api/fiches/${S.doc.id}/pdf#page=${S.page}" target="_blank">Ouvrir le PDF d'origine ↗</a></div>
+    <div class="selbox" id="selBox" style="display:none"></div>
+    <img alt="Page ${S.page}" src="/api/fiches/${S.doc.id}/page/${S.page}.png?dpi=120${S.sel?`&hl=${encodeURIComponent(S.sel)}`:""}">
+    <p class="muted" style="margin:6px 2px">${S.sel?"La zone surlignée est l'endroit du PDF d'où provient la donnée sélectionnée.":"Cliquez sur une donnée pour voir d'où elle vient dans le PDF."}</p>`;
+  $("#pPrev").onclick = () => { S.page--; S.sel=null; S.cur=null; drawViewer(); };
+  $("#pNext").onclick = () => { S.page++; S.sel=null; S.cur=null; drawViewer(); };
+  drawSel();
+}
+function renderDoc(){
+  const m = $("#main"), d = S.doc, r = S.res;
+  if(!r){
+    m.innerHTML = `<div class="card"><button class="btn small" id="back">← Retour aux fiches</button>
+      <h1 style="margin-top:10px">${esc(d.filename)}</h1><p>${chip(d.status)} ${esc(d.message||"")}</p>
+      <p class="muted">${d.status==="en attente"?"Cette fiche n'a pas encore été traitée.":""}</p>
+      ${S.trace?`<details><summary>Détail technique de l'erreur</summary><pre style="white-space:pre-wrap">${esc(S.trace)}</pre></details>`:""}</div>`;
+    $("#back").onclick = () => go("fiches"); return;
+  }
+  const idt = Object.fromEntries(r.identite.map(f => [f.champ, f]));
+  const st = r.stats||{}; const W = r.avertissements||[];
+  const nVer = r.indicateurs.filter(v=>v.fiabilite==="à vérifier").length + r.coefficients.filter(v=>v.fiabilite==="à vérifier").length;
+  const tabs = [["gwp","GWP-total par phase"],["synthese","Synthèse"],["ind","Tous les indicateurs",r.indicateurs.length],["car","Caractéristiques",r.caracteristiques.length],
+                ["coef","CPEF / coefficients",r.coefficients.length],["tab","Tableaux bruts",r.tableaux.length],["al","Alertes",W.filter(w=>w.niveau!=="info").length]];
+  m.innerHTML = `
+  <div class="card">
+    <div class="row"><button class="btn small" id="back">← Retour aux fiches</button>
+      <h1 style="margin:0">${esc(idt.nom_produit?.valeur || d.filename)}</h1>${chip(d.status)}
+      <span class="muted">${esc(idt.identifiant_pep?.valeur||"identifiant non trouvé")} · ${esc(idt.fabricant?.valeur||"")} · ${esc(d.filename)}</span>
+      <span style="margin-left:auto" class="muted">GWP-total : <b id="vcount"></b> · lecture ${esc(r.mode||"")}</span></div>
+  </div>
+  <div class="split">
+    <div class="card" style="min-width:0">
+      <div class="tabs">${tabs.map(([k,l,n]) => `<button data-t="${k}" class="${S.tab===k?"on":""}">${l}${n!=null?`<span class="n">${n}</span>`:""}</button>`).join("")}</div>
+      <div id="tabBody"></div>
+    </div>
+    <div class="card viewer" id="viewer"></div>
+  </div>`;
+  $("#back").onclick = () => go("fiches");
+  m.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { S.tab=b.dataset.t; S.limit=400; renderDoc(); });
+  drawViewer(); renderTab();
+}
+function bindRows(root){
+  root.querySelectorAll("tr[data-p]").forEach(tr => tr.onclick = () => {
+    root.querySelectorAll("tr.sel").forEach(x => x.classList.remove("sel")); tr.classList.add("sel");
+    showAt(+tr.dataset.p, tr.dataset.b ? tr.dataset.b.split(",").map(Number) : null, tr.dataset.k); });
+}
+const rowV = v => `${rowAttr(v.page, v.bbox)} data-k="${esc(vkey(v))}"`;
+const rowAttr = (page,bbox) => `class="click" data-p="${page||1}" ${bbox?`data-b="${bbox.join(",")}"`:""}`;
+function renderTab(){
+  const b = $("#tabBody"), r = S.res; const idt = Object.fromEntries(r.identite.map(f => [f.champ, f]));
+  const W = r.avertissements||[];
+  if(S.tab==="synthese"){
+    const labels = {identifiant_pep:"Identifiant PEP",version_pep:"Version",langue_declaree:"Langue",fabricant:"Fabricant",marque:"Marque",nom_produit:"Nom du produit",
+      produit_de_reference:"Produit de référence",reference_commerciale:"Référence commerciale",references_couvertes:"Références couvertes",nombre_references_couvertes:"Nombre de références couvertes",
+      categorie_produit:"Catégorie de produit",date_edition:"Date d'édition",duree_validite:"Durée de validité",regles_pcr:"Règles PCR",regles_psr:"Règles PSR",
+      habilitation_verificateur:"Vérificateur (habilitation)",logiciel_base_de_donnees:"Logiciel / base de données",normes_citees:"Normes citées",unite_fonctionnelle:"Unité fonctionnelle",
+      site_web:"Site web",autres_identifiants_pep_cites:"Autres identifiants PEP cités"};
+    const main = W.filter(w => w.niveau!=="info");
+    b.innerHTML = `${main.length?`<h2>Points d'attention</h2>${main.slice(0,8).map(w=>`<div class="alert ${w.niveau}"><b>${w.niveau==="erreur"?"Erreur":"Alerte"}</b><span>${esc(w.message)}${w.page?` <span class="tag">p. ${w.page}</span>`:""}</span></div>`).join("")}`:`<div class="alert info"><b>OK</b><span>Aucune alerte : tous les contrôles sont passés.</span></div>`}
+      <h2 style="margin-top:14px">Identification du produit et de la fiche</h2>
+      <table><tbody>${r.identite.map(f => `<tr ${f.page?rowAttr(f.page,null):""}><td class="muted" style="width:230px">${esc(labels[f.champ]||f.champ)}</td>
+        <td>${f.valeur?`<b>${esc(f.valeur.length>420?f.valeur.slice(0,420)+"…":f.valeur)}</b>`:`<span class="muted">non trouvé</span>`}
+          ${f.methode?`<br><span class="muted">${esc(f.methode)}${f.page?` · p. ${f.page}`:""}</span>`:""}</td><td style="width:100px">${fia(f.fiabilite)}</td></tr>`).join("")}</tbody></table>`;
+  } else if(S.tab==="gwp"){
+    const T = {}; r.indicateurs.filter(v => (v.indicateur_code||"").startsWith("GWP")).forEach(v => ((T[v.table_id] ||= {})[v.ligne] ||= []).push(v));
+    const tids = Object.keys(T).filter(t => Object.values(T[t]).some(vs => ["GWP-total","GWP"].includes(vs[0].indicateur_code)));
+    b.innerHTML = tids.length ? `<p class="sub"><label style="float:right"><input type="checkbox" id="gAll" ${S.gwpAll?"checked":""}> afficher aussi fossile / biogénique / luluc</label>Changement climatique total, phase par phase, dans la disposition de la fiche. Les regroupements de phases sont conservés ; aucune valeur n'est calculée. Cliquez sur une valeur pour la voir dans le PDF, puis validez-la (touche <kbd>V</kbd>) ou signalez-la erronée (<kbd>X</kbd>).</p>` +
+      tids.map(tid => { const lines = Object.values(T[tid]).filter(vs => S.gwpAll || isGwp(vs[0])); const v0 = lines[0][0];
+        const cols = [...new Map(lines.flat().map(v => [v.colonne, v])).values()].sort((a,c)=>a.colonne-c.colonne);
+        const alerts = [...new Set(lines.flat().flatMap(v => v.fiabilite==="à vérifier" ? v.alertes : []))];
+        return `<div style="margin-bottom:20px"><div style="margin-bottom:6px"><span class="tag">p. ${v0.page} · ${tid}</span>
+          ${v0.perimetre?`<span class="chip info">${esc(v0.perimetre)}</span>`:`<span class="tag">périmètre non précisé par le titre</span>`}
+          <span class="muted">${esc((v0.titre_tableau||"").slice(0,140))}</span></div>
+        <div class="scroll" style="max-height:none"><table class="gwp"><thead><tr><th>Indicateur (intitulé d'origine)</th><th style="text-align:left">Unité</th>
+          ${cols.map(c => `<th title="${esc(c.phase_originale)}">${esc(c.module || (c.module_deduit? c.module_deduit+"*" : "") || c.etape || "?")}<br><span style="text-transform:none;font-weight:400">${esc((c.phase_originale||"sans en-tête").slice(0,26))}</span></th>`).join("")}
+          <th>Fiabilité / validation</th></tr></thead><tbody>
+          ${lines.map(vs => { const by = Object.fromEntries(vs.map(v => [v.colonne, v])); const main = ["GWP-total","GWP"].includes(vs[0].indicateur_code);
+            const worst = vs.some(v=>v.fiabilite==="à vérifier") ? "à vérifier" : "élevée";
+            return `<tr style="${main?"font-weight:600;background:#f3f8f6":""}"><td>${esc(vs[0].indicateur_original)} <span class="tag">${esc(vs[0].indicateur_code)}</span></td><td style="text-align:left;white-space:nowrap">${esc(vs[0].unite||"—")}</td>
+              ${cols.map(c => { const v = by[c.colonne]; return v ? `<td class="num cell" data-k="${esc(vkey(v))}" data-p="${v.page}" ${v.bbox?`data-b="${v.bbox.join(",")}"`:""} style="cursor:pointer" title="${esc(v.alertes.join(" · "))}">${esc(v.valeur_texte||"—")}</td>` : `<td class="num muted">—</td>`; }).join("")}
+              <td style="white-space:nowrap;font-weight:400" data-worst="${worst}" data-vline="${esc(vs.map(vkey).join("\u0001"))}"></td></tr>`; }).join("")}</tbody></table></div>
+        ${alerts.length?`<div class="alert alerte" style="margin-top:6px"><b>À vérifier</b><span>${alerts.map(esc).join(" · ")}</span></div>`:""}
+        </div>`}).join("") + `<p class="muted">* module non écrit dans la fiche, déduit du nom de l'étape (ex. « Fabrication » → A1-A3).</p>`
+      : `<div class="empty">Aucun indicateur de changement climatique identifié dans cette fiche.</div>`;
+    if($("#gAll")) $("#gAll").onchange = e => { S.gwpAll = e.target.checked; renderTab(); };
+    b.querySelectorAll("td.cell").forEach(td => td.onclick = () => { b.querySelectorAll("td.sel").forEach(x=>x.classList.remove("sel")); td.classList.add("sel");
+      showAt(+td.dataset.p, td.dataset.b ? td.dataset.b.split(",").map(Number) : null, td.dataset.k); });
+  } else if(S.tab==="ind"){
+    const F = S.fInd; const codes = [...new Set(r.indicateurs.map(v => v.indicateur_code||"(non reconnu)"))].sort();
+    const q = F.q.toLowerCase();
+    const rows = r.indicateurs.filter(v => (!F.verif || v.fiabilite!=="élevée") && (!F.ctrl || (F.ctrl==="non" ? !vst(v) : vst(v)?.etat===F.ctrl)) && (!F.code || (v.indicateur_code||"(non reconnu)")===F.code) &&
+      (!q || (v.indicateur_original+" "+v.phase_originale+" "+v.valeur_texte+" "+v.unite).toLowerCase().includes(q)));
+    b.innerHTML = `<div class="row" style="margin-bottom:10px"><input type="search" id="fq" placeholder="Filtrer (indicateur, phase, valeur…)" value="${esc(F.q)}">
+      <select id="fc"><option value="">Tous les indicateurs</option>${codes.map(c=>`<option ${F.code===c?"selected":""}>${esc(c)}</option>`).join("")}</select>
+      <label><input type="checkbox" id="fv" ${F.verif?"checked":""}> Seulement à vérifier / manquantes</label>
+      <select id="fs"><option value="">Contrôle manuel : toutes</option>${[["non","Non contrôlées"],["validée","Validées"],["erronée","Erronées"]].map(([k,l])=>`<option value="${k}" ${F.ctrl===k?"selected":""}>${l}</option>`).join("")}</select>
+      <span class="muted">${rows.length} valeur(s)</span>
+      <button class="btn small" id="vAll" ${rows.length?"":"disabled"} title="À utiliser après avoir comparé ces valeurs au PDF">✓ Valider les ${rows.length} valeurs affichées</button></div>
+      <p class="muted" style="margin:-4px 0 8px">Cliquez sur une ligne : la valeur est surlignée dans le PDF à droite. <kbd>V</kbd> = conforme, <kbd>X</kbd> = erronée, <kbd>↑</kbd> <kbd>↓</kbd> = ligne suivante.</p>
+      <div class="scroll"><table><thead><tr><th>P.</th><th>Indicateur (intitulé d'origine)</th><th>Code</th><th>Unité</th><th>Phase</th><th>Module</th><th>Valeur</th><th>Validation</th><th>Fiabilité</th><th>Périmètre</th><th>Contrôles</th></tr></thead><tbody>
+      ${rows.slice(0,S.limit).map(v => `<tr ${rowV(v)}><td>${v.page}</td><td>${esc(v.indicateur_original||"—")}</td><td>${v.indicateur_code?`<span class="tag">${esc(v.indicateur_code)}</span>`:""}</td>
+        <td>${esc(v.unite)}</td><td>${esc(v.phase_originale)}</td><td>${esc(v.module||(v.module_deduit?v.module_deduit+"*":"")||v.etape)}</td><td class="num">${esc(v.valeur_texte||"—")}</td>
+        <td class="vcell"></td><td class="fcell"></td><td class="muted">${esc(v.perimetre)}</td><td class="muted" style="min-width:180px">${esc(v.alertes.join(" · "))}</td></tr>`).join("")}</tbody></table></div>
+      ${rows.length>S.limit?`<p><button class="btn small" id="more">Afficher ${Math.min(600,rows.length-S.limit)} lignes de plus</button></p>`:""}
+      <p class="muted">* module déduit du nom d'étape (non écrit dans la fiche).</p>`;
+    const fq=$("#fq"); fq.oninput=()=>{F.q=fq.value; renderTab(); const n=$("#fq"); n.focus(); n.setSelectionRange(n.value.length,n.value.length)};
+    $("#fc").onchange=e=>{F.code=e.target.value; renderTab()}; $("#fv").onchange=e=>{F.verif=e.target.checked; renderTab()};
+    $("#fs").onchange=e=>{F.ctrl=e.target.value; renderTab()};
+    $("#vAll").onclick=async()=>{ if(confirm(`Marquer les ${rows.length} valeurs affichées comme conformes au PDF ?`)){ await setVal(rows.map(vkey), "validée"); if(F.ctrl) renderTab(); } };
+    if($("#more")) $("#more").onclick=()=>{S.limit+=600; renderTab()};
+  } else if(S.tab==="car"){
+    b.innerHTML = r.caracteristiques.length ? `<div class="scroll"><table><thead><tr><th>P.</th><th>Catégorie</th><th>Intitulé d'origine</th><th>Valeur</th><th>Unité</th><th>Fiabilité</th><th>Extrait du document</th></tr></thead><tbody>
+      ${r.caracteristiques.map(c => `<tr ${rowAttr(c.page,null)}><td>${c.page}</td><td>${esc(c.categorie)}</td><td>${esc(c.intitule_original)}</td><td class="num">${esc(c.valeur_texte)}</td><td>${esc(c.unite)}</td><td>${fia(c.fiabilite)}</td><td class="muted">${esc(c.extrait)}</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="empty">Aucune caractéristique technique repérée dans cette fiche.</div>`;
+  } else if(S.tab==="coef"){
+    b.innerHTML = r.coefficients.length ? `<p class="sub">Coefficients d'extrapolation / CPEF tels qu'écrits dans la fiche. Ils ne sont jamais appliqués aux valeurs.</p>
+      <div class="scroll"><table><thead><tr><th>P.</th><th>Tableau</th><th>Clés de la ligne</th><th>Colonne</th><th>Phase</th><th>Indic.</th><th>Valeur</th><th>Validation</th><th>Fiabilité</th><th>Contrôles</th></tr></thead><tbody>
+      ${r.coefficients.slice(0,S.limit).map(v => `<tr ${rowV(v)}><td>${v.page}</td><td><span class="tag">${v.table_id}</span> <span class="muted">${esc((v.titre_tableau||"").slice(0,50))}</span></td>
+        <td>${esc(v.cles_ligne||"—")}</td><td>${esc(v.entete_colonne)}</td><td>${esc(v.module||v.module_deduit||v.etape)}</td><td>${esc(v.indicateur_code)}</td>
+        <td class="num">${esc(v.valeur_texte)}</td><td class="vcell"></td><td class="fcell"></td><td class="muted">${esc(v.alertes.join(" · "))}</td></tr>`).join("")}</tbody></table></div>
+      ${r.coefficients.length>S.limit?`<p><button class="btn small" id="more">Afficher plus (${r.coefficients.length-S.limit} restantes)</button></p>`:""}`
+      : `<div class="empty">Aucun tableau de coefficients d'extrapolation / CPEF reconnu dans cette fiche.</div>`;
+    if($("#more")) $("#more").onclick=()=>{S.limit+=800; renderTab()};
+  } else if(S.tab==="tab"){
+    b.innerHTML = r.tableaux.length ? r.tableaux.map((t,i) => `<details ${i<1?"open":""} data-p="${t.page}" data-b="${t.bbox.join(",")}"><summary><b>${t.table_id}</b> · p. ${t.page} · <span class="tag">${esc(t.type)}</span> <span class="tag">lecture ${esc(t.lecteur)}</span>${t.ocr?` <span class="tag">OCR</span>`:""} ${esc((t.titre||"").slice(0,90))}</summary>
+      <div class="scroll" style="max-height:420px;margin:8px 0 14px"><table class="rawt"><tbody>${t.cellules.map((row,ri)=>`<tr class="${ri<t.debut_donnees?"h":""}">${row.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`).join("")
+      : `<div class="empty">Aucun tableau lu.</div>`;
+    b.querySelectorAll("details").forEach(dt => dt.addEventListener("toggle", () => { if(dt.open) showAt(+dt.dataset.p, dt.dataset.b.split(",").map(Number)); }));
+  } else if(S.tab==="al"){
+    b.innerHTML = W.length ? W.map(w => `<div class="alert ${w.niveau}" ${w.page?`style="cursor:pointer" data-pg="${w.page}"`:""}><b>${{erreur:"Erreur",alerte:"Alerte",info:"Info"}[w.niveau]}</b><span>${esc(w.message)}${w.page?` <span class="tag">p. ${w.page}</span>`:""}</span></div>`).join("")
+      : `<div class="empty">Aucun avertissement.</div>`;
+    b.querySelectorAll("[data-pg]").forEach(a => a.onclick = () => showAt(+a.dataset.pg, null));
+  }
+  bindRows(b); paintVal();
+}
+
+// ---------------------------------------------------------------- vue : exports
+async function renderExports(){
+  const m = $("#main"); S.exports = await api("/api/exports"); const e = S.etat||await api("/api/etat");
+  const done = S.fiches.filter(f=>["ok","à vérifier","erreur"].includes(f.status)).length;
+  m.innerHTML = `<div class="card"><h1>Exports Excel et CSV</h1>
+    <p class="sub">Un classeur Excel (une feuille par type de donnée) et un fichier CSV par feuille. Chaque valeur reste liée à sa fiche, son indicateur, son unité, sa phase et sa page.</p>
+    <div class="row"><button class="btn primary" id="bExp" ${done?"":"disabled"}>Générer un export des ${done} fiche(s) traitée(s)</button>
+      <button class="btn" id="bOpenAll">Ouvrir le dossier des exports</button><span class="muted">${esc(e.dossier_exports)}</span></div></div>
+    <div class="card"><h2>Exports déjà générés</h2>${S.exports.length?`<table><thead><tr><th>Date</th><th>Fiches</th><th>Valeurs d'indicateurs</th><th>Fichiers</th><th></th></tr></thead><tbody>
+      ${S.exports.map(x=>`<tr><td>${esc(x.date)}</td><td>${x.fiches}</td><td>${x.lignes?.Indicateurs??""}</td>
+        <td><a href="/api/exports/fichier?path=${encodeURIComponent(x.excel)}">Classeur Excel</a> · ${x.csv.map(c=>`<a href="/api/exports/fichier?path=${encodeURIComponent(c)}">${esc(c.split("/").pop())}</a>`).join(" · ")}</td>
+        <td><button class="btn small" data-open="${esc(x.dossier)}">Ouvrir le dossier</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Aucun export pour l'instant.</div>`}</div>`;
+  $("#bExp").onclick = async ev => { ev.target.disabled=true; ev.target.textContent="Export en cours…";
+    try{ const r = await post("/api/exporter",{}); toast(`Export terminé : ${r.fiches} fiche(s)`); }catch(err){ toast(err.message); } renderExports(); };
+  $("#bOpenAll").onclick = () => post("/api/ouvrir",{path:e.dossier_exports}).catch(err=>toast(err.message));
+  m.querySelectorAll("[data-open]").forEach(b => b.onclick = () => post("/api/ouvrir",{path:b.dataset.open}).catch(err=>toast(err.message)));
+}
+function renderAide(){
+  $("#main").innerHTML = `<div class="card" style="max-width:900px"><h1>Comment utiliser PEP Extractor</h1>
+  <ol style="line-height:1.9"><li><b>Importer</b> : glissez des PDF ou un dossier dans l'onglet « Fiches » (ou « Lier un dossier de ce Mac » pour un grand volume, sans copie).</li>
+  <li><b>Lancer l'extraction</b> : le bouton vert traite toutes les fiches en attente ; la barre indique l'avancement et le temps restant.</li>
+  <li><b>Contrôler</b> : cliquez sur une fiche. Chaque donnée cliquée s'affiche surlignée dans la page du PDF d'où elle vient.</li>
+  <li><b>Valider</b> : une fois la valeur comparée au PDF, marquez-la <b>✓ conforme</b> ou <b>✗ erronée</b> (vous pouvez alors noter la valeur correcte). Au clavier : <kbd>V</kbd>, <kbd>X</kbd>, et <kbd>↑</kbd> <kbd>↓</kbd> pour passer à la valeur suivante. Recliquer retire la marque. Vos validations sont conservées quand la fiche est retraitée et figurent dans les exports ; la valeur extraite n'est jamais écrasée.</li>
+  <li><b>Exporter</b> : onglet « Exports Excel / CSV ».</li></ol>
+  <h2>Statut d'une fiche</h2>
+  <p>Le statut ne porte que sur le <b>GWP-total</b> (changement climatique total). ${chip("ok")} un GWP-total a été trouvé et chacune de ses valeurs est de fiabilité élevée ou validée par vous. ${chip("à vérifier")} au moins une valeur GWP-total reste à contrôler, a été signalée erronée, ou aucun GWP-total n'a été trouvé. Les autres indicateurs restent extraits et exportés, mais n'influencent pas le statut.</p>
+  <h2>Lire les niveaux de fiabilité</h2>
+  <p>${fia("élevée")} la valeur a été retrouvée au même endroit dans la couche texte du PDF, son rattachement à la ligne et à la colonne est sans ambiguïté et les contrôles de cohérence sont passés.</p>
+  <p>${fia("à vérifier")} au moins un contrôle a échoué ; la raison est écrite dans la colonne « Contrôles » (page lue par OCR, en-tête ambigu, intitulé sur plusieurs lignes non délimité, total différent de la somme des phases, lectures divergentes…).</p>
+  <p>${fia("manquante")} la cellule est vide dans la fiche.</p>
+  <h2>Principes</h2>
+  <ul style="line-height:1.8"><li>Les valeurs sont recopiées telles qu'écrites. Rien n'est calculé, complété ni extrapolé ; les coefficients ne sont jamais appliqués.</li>
+  <li>Quand une fiche regroupe des phases (ex. C1-C4), le regroupement est conservé.</li>
+  <li>« Module » = code écrit dans la fiche. « Module déduit » = code usuel correspondant au nom d'étape quand la fiche ne l'écrit pas.</li>
+  <li>Mode <b>Complet</b> : deux lectures indépendantes de chaque tableau (géométrique + IA) sont confrontées. Mode <b>Rapide</b> : lecture géométrique seule, bien plus rapide pour des milliers de fiches, sans recoupement.</li></ul>
+  <p class="muted">Documentation complète : fichiers LISEZ-MOI.md et docs/ dans le dossier de l'application.</p></div>`;
+}
+function go(v){
+  S.view = v; document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v===v || (v==="fiche" && b.dataset.v==="fiches")));
+  if(v==="fiches") { S.sig=null; refresh().then(()=>renderFiches()); } else if(v==="exports") renderExports(); else if(v==="aide") renderAide();
+}
+document.querySelectorAll("#nav button").forEach(b => b.onclick = () => go(b.dataset.v));
+refresh().then(()=>renderFiches());
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# PEP Extractor – dépendances (Python 3.11 ou 3.12)
+# Versions testées le 10/11/2026 sur macOS Apple Silicon, Python 3.12.
+pymupdf==2.1
+docling==2.150.0
+fastapi==0.162.2
+uvicorn[standard]==0.54.0
+python-multipart==0.0.33
+openpyxl==3.1.5
+# OCR Apple Vision : macOS uniquement. Ailleurs, les pages sans couche texte ne sont pas lues (voir README).
+ocrmac==1.0.1; sys_platform == "darwin"

@@ -1,0 +1,52 @@
+# ---------------------------------------------------------------- environnements Python
+.venv/
+venv/
+env/
+research/.venv_docling/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---------------------------------------------------------------- secrets et configuration locale
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# ---------------------------------------------------------------- données locales (base, cache, résultats, validations, PDF importés)
+donnees/
+data/
+exports/
+*.sqlite
+*.sqlite3
+*.db
+
+# ---------------------------------------------------------------- PDF de travail (corpus compris : voir research/corpus_urls.tsv)
+*.pdf
+*.PDF
+corpus/pdfs/
+
+# ---------------------------------------------------------------- résultats et journaux d'essais
+research/results/
+research/verif/
+research/png/
+research/docling_out/
+*.log
+
+# ---------------------------------------------------------------- exports générés hors du dossier exports/
+*.xlsx
+*.xls
+*.csv
+
+# ---------------------------------------------------------------- fichiers système et éditeurs
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.swp
+*~
+.idea/
+.vscode/

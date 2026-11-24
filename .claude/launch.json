@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "pep-extractor",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": ["-m", "pep_extractor.server"],
+      "port": 8756
+    }
+  ]
+}
