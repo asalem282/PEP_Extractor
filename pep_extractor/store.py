@@ -29,6 +29,9 @@ def value_key(v: dict) -> str:
 
 
 GWP_CODES = ("GWP-total", "GWP")
+# provenance recopiée dans chaque décision humaine (validation ou correction)
+SOURCE_FIELDS = ("page", "bbox", "table_id", "ligne", "colonne", "indicateur_original", "indicateur_code", "unite",
+                 "phase_originale", "module", "module_deduit", "perimetre", "source", "lecteur", "fiabilite")
 
 
 def gwp_summary(res: dict, validations: dict | None = None) -> dict:
@@ -173,13 +176,22 @@ class Store:
         """items : [{cle, etat ('validée' | 'erronée' | ''), correction}] ; etat vide = retirer la validation."""
         with self.lock:
             cur = self.load_validations(doc_id)
+            res = self.load_result(doc_id) or {}
+            by_key = {value_key(v): v for v in res.get("indicateurs", []) + res.get("coefficients", [])}
             for it in items:
                 key, etat = it.get("cle", ""), it.get("etat", "")
                 if not key:
                     continue
                 if etat in ("validée", "erronée"):
-                    cur[key] = {"etat": etat, "correction": (it.get("correction") or "").strip()[:80] if etat == "erronée" else "",
-                                "date": time.strftime("%Y-%m-%d %H:%M")}
+                    rec = {"etat": etat, "correction": (it.get("correction") or "").strip()[:80] if etat == "erronée" else "",
+                           "date": time.strftime("%Y-%m-%d %H:%M")}
+                    v = by_key.get(key)
+                    if v:  # copie de la valeur extraite et de sa provenance au moment de la décision
+                        rec["valeur_extraite"] = v.get("valeur_texte", "")
+                        rec["source"] = {k: v.get(k) for k in SOURCE_FIELDS}
+                        rec["source"]["sha256"] = res.get("sha256", "")
+                        rec["source"]["fichier"] = res.get("fichier", "")
+                    cur[key] = rec
                 else:
                     cur.pop(key, None)
             tmp = self.validations / f"{doc_id}.json.tmp"

@@ -15,6 +15,7 @@ from openpyxl.utils import get_column_letter
 MAX_ROWS = 1_000_000
 ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
+from .review import review_rows
 from .store import gwp_summary, value_key
 
 GWP_COLS = ["Total", "A1-A3", "A4", "A5", "B1-B7", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "C1-C4", "C1", "C2", "C3", "C4", "D"]
@@ -33,6 +34,10 @@ SHEETS = {
                   "titre_tableau", "indicateur_original", "indicateur_code", "unite"] + GWP_COLS
                  + ["autres_phases", "modules_deduits_du_nom_d_etape", "fiabilite_ligne", "alertes",
                     "validation_ligne", "corrections_manuelles"],
+    "Controle_GWP": ["fichier", "identifiant_pep", "page", "tableau", "ligne", "colonne", "indicateur_original",
+                     "indicateur_code", "unite", "phase_originale", "module", "module_deduit", "perimetre",
+                     "valeur_extraite", "fiabilite", "etat_verification", "valeur_corrigee", "valeur_retenue",
+                     "origine_valeur", "date_decision", "a_verifier", "raisons", "cadre_pdf"],
     "Indicateurs": ["fichier", "identifiant_pep", "fabricant", "nom_produit", "page", "tableau", "ligne", "colonne",
                     "perimetre", "titre_tableau", "section", "indicateur_original", "indicateur_code",
                     "indicateur_normalise", "unite", "phase_originale", "etape", "module", "module_deduit",
@@ -57,6 +62,9 @@ README = [
     ("Identification", "Chaque champ d'identification avec sa page, l'extrait source et la méthode."),
     ("GWP_total", "Changement climatique total, une ligne par tableau, une colonne par phase TELLE QUE PRÉSENTÉE dans la fiche. "
                   "Si la fiche regroupe des phases (ex. C1-C4), seule la colonne du regroupement est remplie. Aucune valeur n'est calculée."),
+    ("Controle_GWP", "Une ligne par valeur GWP-total (et ancien « Réchauffement climatique », code GWP) : valeur extraite, "
+                     "décision humaine, valeur corrigée, valeur retenue et son origine (« extraite » ou « corrigée manuellement »), "
+                     "page et cadre dans le PDF. « a_verifier » = oui tant qu'une décision est attendue."),
     ("Indicateurs", "Toutes les valeurs d'indicateurs (une ligne = une valeur) : indicateur, unité, phase, périmètre, page."),
     ("Caracteristiques", "Caractéristiques techniques repérées (masse, puissance, durée de vie, composition…) avec l'extrait source."),
     ("Coefficients_CPEF", "Tableaux de coefficients d'extrapolation / CPEF, valeur par valeur, avec les clés de ligne et l'en-tête de colonne. "
@@ -147,6 +155,12 @@ def rows_for(res: dict):
         yield "GWP_total", [fichier, pid, fab, prod, v0["page"], tid, ligne, v0["perimetre"], v0["titre_tableau"],
                             v0["indicateur_original"], v0["indicateur_code"], v0["unite"]] + [cols[c] for c in GWP_COLS] + [
             " ; ".join(others), "oui" if deduced else "non", worst, " | ".join(alerts[:6]), vline, " ; ".join(corr)]
+    for r in review_rows(res, V):
+        yield "Controle_GWP", [fichier, pid, r["page"], r["table_id"], r["ligne"], r["colonne"], r["indicateur_original"],
+                               r["indicateur_code"], r["unite"], r["phase_originale"], r["module"], r["module_deduit"],
+                               r["perimetre"], r["valeur_extraite"], r["fiabilite"], r["etat"], r["correction"],
+                               r["valeur_retenue"] or "", r["origine"], r["date_decision"], "oui" if r["a_verifier"] else "non",
+                               " | ".join(r["raisons"]), ", ".join(str(x) for x in r["bbox"]) if r["bbox"] else ""]
     for v in res.get("indicateurs", []):
         yield "Indicateurs", [fichier, pid, fab, prod, v["page"], v["table_id"], v["ligne"], v["colonne"], v["perimetre"],
                               v["titre_tableau"], v["section"], v["indicateur_original"], v["indicateur_code"],

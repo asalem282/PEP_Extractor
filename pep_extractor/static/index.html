@@ -61,6 +61,8 @@ input[type=search]{min-width:230px}
 .tabs .n{font-size:11.5px;background:#e9eeec;border-radius:99px;padding:0 6px;margin-left:5px;color:var(--muted)}
 .split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,.9fr);gap:16px;align-items:start}
 .viewer{position:sticky;top:70px}
+.split.wide{grid-template-columns:minmax(0,2.6fr) minmax(300px,.75fr)} .ctrl td.why{min-width:180px;max-width:260px;font-size:12.5px} .ctrl th{white-space:normal;vertical-align:bottom} .ctrl td.tx{min-width:96px;max-width:170px;overflow-wrap:break-word} .ctrl td.u{white-space:nowrap}
+.ctrl tr.grp td{background:#f6f8f7;border-top:2px solid var(--line);padding-top:9px}
 .viewer img{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
 .viewer .bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .kv{display:grid;grid-template-columns:230px 1fr;gap:0}
@@ -90,6 +92,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   <div class="logo"><span>PEP</span>PEP Extractor</div>
   <nav id="nav">
     <button data-v="fiches" class="on">Fiches</button>
+    <button data-v="averifier">À vérifier</button>
     <button data-v="exports">Exports Excel / CSV</button>
     <button data-v="aide">Aide</button>
   </nav>
@@ -108,7 +111,8 @@ const api = async (url, opt) => {
 };
 const post = (url, body) => api(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body||{})});
 const S = {view:"fiches", fiches:[], etat:null, filtre:"tous", q:"", doc:null, res:null, tab:"synthese", sel:null, page:1,
-           fInd:{q:"", verif:false, code:""}, limit:400, mode:"complet", exports:[]};
+           fInd:{q:"", verif:false, code:""}, limit:400, mode:"complet", exports:[],
+           av:{toutes:false, raison:"", fiche:"", q:"", rows:[], sel:null, orph:0}, ctrl:[], orph:[]};
 let toastT;
 function toast(m){ let t=$(".toast"); if(!t){t=document.createElement("div");t.className="toast";document.body.appendChild(t)} t.textContent=m; clearTimeout(toastT); toastT=setTimeout(()=>t.remove(),4200); }
 const chip = s => { const c = {"ok":"ok","à vérifier":"warn","erreur":"err","en attente":"wait","en cours":"run"}[s]||"wait"; return `<span class="chip ${c}">${esc(s)}</span>`; };
@@ -129,7 +133,7 @@ async function setVal(keys, etat, ask){
   }
   try{
     const r = await post(`/api/fiches/${S.doc.id}/valider`, {items: keys.map(k => ({cle:k, etat, correction}))});
-    S.val = r.validations; paintVal(); return true;
+    S.val = r.validations; paintVal(); refreshCtrl(); return true;
   }catch(e){ toast(e.message); return false; }
 }
 // bascule : recliquer sur l'état déjà actif retire la validation
@@ -306,7 +310,7 @@ $("#pickDir").onchange = e => { upload(e.target.files); e.target.value=""; };
 async function openDoc(id){
   try{
     const r = await api("/api/fiches/"+id);
-    S.doc = r.document; S.res = r.resultat; S.val = r.validations||{}; S.cur = null;
+    S.doc = r.document; S.res = r.resultat; S.val = r.validations||{}; S.cur = null; S.ctrl = r.controle_gwp||[]; S.orph = r.validations_orphelines||[];
     S.byKey = new Map(r.resultat ? [...r.resultat.indicateurs, ...r.resultat.coefficients].map(v => [vkey(v), v]) : []); S.trace = r.trace_erreur; S.tab="gwp"; S.sel=null; S.page=1; S.limit=400;
     S.fInd={q:"",verif:false,code:""}; S.view="fiche"; renderDoc(); window.scrollTo(0,0);
   }catch(e){ toast(e.message); }
@@ -347,6 +351,7 @@ function renderDoc(){
       <h1 style="margin:0">${esc(idt.nom_produit?.valeur || d.filename)}</h1>${chip(d.status)}
       <span class="muted">${esc(idt.identifiant_pep?.valeur||"identifiant non trouvé")} · ${esc(idt.fabricant?.valeur||"")} · ${esc(d.filename)}</span>
       <span style="margin-left:auto" class="muted">GWP-total : <b id="vcount"></b> · lecture ${esc(r.mode||"")}</span></div>
+    ${S.orph.length?`<div class="alert alerte" style="margin-top:8px"><b>Décisions orphelines</b><span>${S.orph.length} validation(s) ou correction(s) enregistrée(s) ne correspondent plus à une valeur lue au même endroit (la fiche a été retraitée et la valeur ou sa position a changé). Elles sont conservées dans donnees/validations/ mais ne s'appliquent plus : contrôlez de nouveau ces valeurs.</span></div>`:""}
   </div>
   <div class="split">
     <div class="card" style="min-width:0">
@@ -400,8 +405,12 @@ function renderTab(){
               ${cols.map(c => { const v = by[c.colonne]; return v ? `<td class="num cell" data-k="${esc(vkey(v))}" data-p="${v.page}" ${v.bbox?`data-b="${v.bbox.join(",")}"`:""} style="cursor:pointer" title="${esc(v.alertes.join(" · "))}">${esc(v.valeur_texte||"—")}</td>` : `<td class="num muted">—</td>`; }).join("")}
               <td style="white-space:nowrap;font-weight:400" data-worst="${worst}" data-vline="${esc(vs.map(vkey).join("\u0001"))}"></td></tr>`; }).join("")}</tbody></table></div>
         ${alerts.length?`<div class="alert alerte" style="margin-top:6px"><b>À vérifier</b><span>${alerts.map(esc).join(" · ")}</span></div>`:""}
-        </div>`}).join("") + `<p class="muted">* module non écrit dans la fiche, déduit du nom de l'étape (ex. « Fabrication » → A1-A3).</p>`
+        </div>`}).join("") + `<p class="muted">* module non écrit dans la fiche, déduit du nom de l'étape (ex. « Fabrication » → A1-A3).</p>
+        <h2 style="margin-top:18px">Contrôle des valeurs</h2>
+        <p class="sub">Une ligne par valeur. « Valeur retenue » : la valeur extraite, ou votre correction si vous l'avez signalée erronée ; la valeur extraite reste toujours affichée.</p>
+        <div id="ctrlBox"></div>`
       : `<div class="empty">Aucun indicateur de changement climatique identifié dans cette fiche.</div>`;
+    drawCtrl();
     if($("#gAll")) $("#gAll").onchange = e => { S.gwpAll = e.target.checked; renderTab(); };
     b.querySelectorAll("td.cell").forEach(td => td.onclick = () => { b.querySelectorAll("td.sel").forEach(x=>x.classList.remove("sel")); td.classList.add("sel");
       showAt(+td.dataset.p, td.dataset.b ? td.dataset.b.split(",").map(Number) : null, td.dataset.k); });
@@ -454,6 +463,109 @@ function renderTab(){
   bindRows(b); paintVal();
 }
 
+// ---------------------------------------------------------------- contrôle des valeurs GWP-total (fiche et liste « À vérifier »)
+const ETATS = {"validée":["ok","✓ validée"], "corrigée":["info","✎ corrigée"], "erronée sans correction":["err","✗ erronée, sans correction"],
+  "à vérifier":["warn","à vérifier"], "manquante":["wait","manquante"], "non contrôlée":["wait","fiable, non contrôlée"]};
+const etatChip = r => { const [c,l] = ETATS[r.etat]||["wait",r.etat]; return `<span class="chip ${c}">${esc(l)}</span>`; };
+const phaseTxt = r => `${esc(r.phase_originale||"sans en-tête")}${r.phase?` <span class="tag" title="${r.module_est_deduit?"code non écrit dans la fiche, déduit du nom d'étape":"code écrit dans la fiche"}">${esc(r.phase)}${r.module_est_deduit?"*":""}</span>`:""}`;
+const retenue = r => r.origine==="aucune" ? `<span class="muted">aucune</span>`
+  : `<b>${esc(r.valeur_retenue)}</b><br><span class="muted">${r.origine==="corrigée manuellement"?"corrigée manuellement":"extraite"}</span>`;
+function ctrlTable(rows, withFile){
+  if(!rows.length) return `<div class="empty">Aucune valeur.</div>`;
+  const count = {}; rows.forEach(r => count[r.doc_id] = (count[r.doc_id]||0) + 1);
+  return `<div class="scroll"><table class="ctrl"><thead><tr><th>Indicateur (intitulé d'origine)</th><th>Phase (telle que dans le PDF)</th>
+    <th>Valeur extraite</th><th>Unité</th><th>État</th><th>Valeur retenue</th><th>Décision</th><th>Périmètre</th><th>P.</th><th>Pourquoi</th></tr></thead><tbody>
+    ${rows.map((r,i) => `${withFile && (i===0 || rows[i-1].doc_id!==r.doc_id) ? `<tr class="grp"><td colspan="10"><b>${esc(r.fichier)}</b> <span class="muted">· ${count[r.doc_id]} valeur(s)</span></td></tr>` : ""}
+      <tr class="click ${S.av.sel===r.cle+"@"+r.doc_id?"sel":""}" data-i="${i}">
+      <td class="tx">${esc(r.indicateur_original||"—")} <span class="tag">${esc(r.indicateur_code)}</span></td>
+      <td class="tx">${phaseTxt(r)}</td>
+      <td class="num">${esc(r.valeur_extraite||"— (vide)")}</td><td class="u">${esc(r.unite||"—")}</td>
+      <td>${etatChip(r)}${r.date_decision?`<br><span class="muted">${esc(r.date_decision)}</span>`:""}</td>
+      <td class="num">${retenue(r)}</td>
+      <td style="white-space:nowrap"><button class="vb ok ${r.etat==="validée"?"on":""}" data-d="ok" data-i="${i}" title="La valeur extraite est conforme au PDF">✓ Valider</button>
+        <button class="vb ko ${["corrigée","erronée sans correction"].includes(r.etat)?"on":""}" data-d="ko" data-i="${i}" title="Valeur fausse : saisir la valeur correcte">✗ Corriger…</button>
+        ${r.etat!=="non contrôlée"&&r.etat!=="à vérifier"&&r.etat!=="manquante"?`<button class="vb" data-d="undo" data-i="${i}" title="Retirer la décision">↺</button>`:""}</td>
+      <td>${r.perimetre_extrait?esc(r.perimetre):`<span class="chip warn">Inconnu</span>`}</td>
+      <td>${r.page??""}</td>
+      <td class="muted why" title="${esc(r.raisons.join("\n"))}">${esc([...new Set(r.raisons.map(x => x.split(" (")[0].split(" : «")[0]))].join(" · "))}</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+async function decide(r, how){
+  let etat = "validée", correction = "";
+  if(how==="undo") etat = "";
+  if(how==="ko"){
+    const c = prompt(`Valeur extraite : ${r.valeur_extraite||"(vide)"}\nValeur correcte lue dans le PDF (laissez vide pour seulement signaler l'erreur) :`, r.correction||"");
+    if(c===null) return false; etat = "erronée"; correction = c.trim();
+  }
+  try{ await post(`/api/fiches/${r.doc_id}/valider`, {items:[{cle:r.cle, etat, correction}]}); return true; }
+  catch(e){ toast(e.message); return false; }
+}
+function bindCtrl(box, rows, onSel, onDone){
+  box.querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = ev => { if(ev.target.closest("button")) return;
+    box.querySelectorAll("tr.sel").forEach(x=>x.classList.remove("sel")); tr.classList.add("sel"); onSel(rows[+tr.dataset.i]); });
+  box.querySelectorAll("button[data-d]").forEach(b => b.onclick = async ev => { ev.stopPropagation();
+    const r = rows[+b.dataset.i]; onSel(r); if(await decide(r, b.dataset.d)) onDone(r); });
+}
+async function refreshCtrl(){
+  if(!S.doc) return;
+  try{ const r = await api("/api/fiches/"+S.doc.id); S.ctrl = r.controle_gwp||[]; S.orph = r.validations_orphelines||[]; drawCtrl(); }catch(e){}
+}
+function drawCtrl(){
+  const box = $("#ctrlBox"); if(!box) return;
+  box.innerHTML = ctrlTable(S.ctrl, false);
+  bindCtrl(box, S.ctrl, r => showAt(r.page, r.bbox, r.cle), async () => { const f = await api("/api/fiches/"+S.doc.id); S.val = f.validations||{}; S.ctrl = f.controle_gwp||[]; paintVal(); drawCtrl(); });
+}
+
+// ---------------------------------------------------------------- vue : liste « À vérifier » (toutes les fiches)
+const RAISONS = [["","Toutes les raisons"],["fiab","Lecture incertaine (fiabilité « à vérifier »)"],["perim","Périmètre non extrait"],["unite","Unité non extraite"],["err","Signalée erronée sans correction"],["vide","Cellule vide"]];
+const raisonOk = (r, k) => !k || (k==="perim" ? !r.perimetre_extrait : k==="unite" ? r.raisons.includes("unité non extraite")
+  : k==="err" ? r.etat==="erronée sans correction" : k==="vide" ? r.fiabilite==="manquante" : r.fiabilite==="à vérifier");
+async function loadAV(){
+  const d = await api(`/api/a-verifier${S.av.toutes?"?toutes=1":""}`); S.av.rows = d.lignes; S.av.orph = d.validations_orphelines;
+}
+async function renderAV(reload){
+  const m = $("#main");
+  if(reload!==false){ try{ await loadAV(); }catch(e){ toast(e.message); } }
+  const A = S.av, q = A.q.toLowerCase();
+  const fiches = [...new Map(A.rows.map(r => [r.doc_id, r.fichier])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+  const rows = A.rows.filter(r => (!A.fiche || String(r.doc_id)===A.fiche) && raisonOk(r, A.raison) &&
+    (!q || (r.fichier+" "+r.indicateur_original+" "+r.phase_originale+" "+r.valeur_extraite).toLowerCase().includes(q)));
+  const nFiches = new Set(rows.map(r=>r.doc_id)).size;
+  m.innerHTML = `<div class="card"><h1>${A.toutes?"Toutes les valeurs GWP-total":"Valeurs GWP-total à vérifier"}</h1>
+    <p class="sub">${A.toutes?"Toutes les valeurs GWP-total et anciennes valeurs « Réchauffement climatique » (code GWP), avec leur état de vérification.":"Valeurs qui attendent une décision : lecture incertaine, périmètre ou unité non extraits, cellule vide, ou valeur signalée erronée sans correction. Une valeur validée ou corrigée quitte cette liste."}
+      Cliquez sur une ligne pour voir la valeur surlignée dans sa page du PDF.</p>
+    <div class="row"><input type="search" id="avq" placeholder="Filtrer (fiche, indicateur, phase, valeur)" value="${esc(A.q)}">
+      <select id="avf"><option value="">Toutes les fiches (${fiches.length})</option>${fiches.map(([id,n])=>`<option value="${id}" ${A.fiche===String(id)?"selected":""}>${esc(n)}</option>`).join("")}</select>
+      <select id="avr">${RAISONS.map(([k,l])=>`<option value="${k}" ${A.raison===k?"selected":""}>${esc(l)}</option>`).join("")}</select>
+      <label><input type="checkbox" id="avt" ${A.toutes?"checked":""}> Afficher aussi les valeurs fiables et déjà décidées</label>
+      <span class="muted">${rows.length} valeur(s) · ${nFiches} fiche(s)</span></div>
+    ${A.orph?`<div class="alert alerte" style="margin-top:8px"><b>Décisions orphelines</b><span>${A.orph} décision(s) enregistrée(s) ne correspondent plus à une valeur lue au même endroit après un retraitement : ouvrez les fiches concernées pour les contrôler de nouveau.</span></div>`:""}
+  </div>
+  <div class="split wide"><div class="card" style="min-width:0" id="avBox">${rows.length?ctrlTable(rows.slice(0,600), true):`<div class="empty">${A.rows.length?"Aucune valeur ne correspond à ces filtres.":"Rien à vérifier pour l'instant."}</div>`}
+    ${rows.length>600?`<p class="muted">600 premières valeurs affichées sur ${rows.length} : affinez avec les filtres.</p>`:""}
+    <p class="muted">* code de phase non écrit dans la fiche, déduit du nom d'étape. Regroupements de phases (ex. C1-C4) conservés tels qu'écrits.</p></div>
+    <div class="card viewer" id="avViewer"></div></div>`;
+  const sel = rows.find(r => r.cle+"@"+r.doc_id===A.sel) || null; drawSrc(sel);
+  const qi=$("#avq"); qi.oninput=()=>{A.q=qi.value; renderAV(false); const n=$("#avq"); n.focus(); n.setSelectionRange(n.value.length,n.value.length)};
+  $("#avf").onchange=e=>{A.fiche=e.target.value; renderAV(false)}; $("#avr").onchange=e=>{A.raison=e.target.value; renderAV(false)};
+  $("#avt").onchange=e=>{A.toutes=e.target.checked; renderAV()};
+  if(rows.length) bindCtrl($("#avBox"), rows, r => { A.sel = r.cle+"@"+r.doc_id; drawSrc(r); }, () => renderAV());
+}
+function drawSrc(r){
+  const v = $("#avViewer"); if(!v) return;
+  if(!r){ v.innerHTML = `<p class="muted">Sélectionnez une valeur pour afficher sa page source avec la zone surlignée.</p>`; return; }
+  const hl = r.bbox ? `&hl=${encodeURIComponent(r.bbox.join(","))}` : "";
+  v.innerHTML = `<div class="bar"><b>${esc(r.fichier)} · page ${r.page}</b>
+      <a style="margin-left:auto" href="/api/fiches/${r.doc_id}/pdf#page=${r.page}" target="_blank">Ouvrir le PDF à la page ${r.page} ↗</a></div>
+    <div class="selbox"><div class="muted">${esc(r.indicateur_original)} <span class="tag">${esc(r.indicateur_code)}</span> · ${phaseTxt(r)} · ${esc(r.unite||"unité non extraite")} · périmètre : ${esc(r.perimetre)}</div>
+      <div class="big">${esc(r.valeur_extraite||"— (vide)")}</div>
+      <div>${etatChip(r)} ${r.origine==="corrigée manuellement"?`valeur retenue : <b>${esc(r.valeur_retenue)}</b> (corrigée manuellement)`:""}</div></div>
+    <img alt="Page ${r.page}" src="/api/fiches/${r.doc_id}/page/${r.page}.png?dpi=120${hl}" onerror="this.replaceWith(Object.assign(document.createElement('p'),{className:'muted',textContent:'PDF introuvable à son emplacement d\\'origine : la page ne peut pas être affichée.'}))">
+    <p class="muted" style="margin:6px 2px">${r.bbox?"La zone surlignée est l'endroit du PDF d'où provient la valeur.":"Position exacte non disponible pour cette valeur : seule la page est affichée."}</p>
+    <p><button class="btn small" id="avOpen">Ouvrir la fiche complète</button></p>`;
+  $("#avOpen").onclick = () => openDoc(r.doc_id);
+}
+
 // ---------------------------------------------------------------- vue : exports
 async function renderExports(){
   const m = $("#main"); S.exports = await api("/api/exports"); const e = S.etat||await api("/api/etat");
@@ -477,7 +589,8 @@ function renderAide(){
   <li><b>Lancer l'extraction</b> : le bouton vert traite toutes les fiches en attente ; la barre indique l'avancement et le temps restant.</li>
   <li><b>Contrôler</b> : cliquez sur une fiche. Chaque donnée cliquée s'affiche surlignée dans la page du PDF d'où elle vient.</li>
   <li><b>Valider</b> : une fois la valeur comparée au PDF, marquez-la <b>✓ conforme</b> ou <b>✗ erronée</b> (vous pouvez alors noter la valeur correcte). Au clavier : <kbd>V</kbd>, <kbd>X</kbd>, et <kbd>↑</kbd> <kbd>↓</kbd> pour passer à la valeur suivante. Recliquer retire la marque. Vos validations sont conservées quand la fiche est retraitée et figurent dans les exports ; la valeur extraite n'est jamais écrasée.</li>
-  <li><b>Exporter</b> : onglet « Exports Excel / CSV ».</li></ol>
+  <li><b>À vérifier</b> : cet onglet rassemble, toutes fiches confondues, les valeurs GWP-total qui attendent une décision (lecture incertaine, périmètre ou unité non extraits, valeur signalée erronée sans correction). Cliquez sur une ligne pour voir la page source surlignée, puis <b>✓ Valider</b> ou <b>✗ Corriger…</b> (saisie de la valeur correcte). La valeur extraite reste toujours visible ; la colonne « Valeur retenue » indique si l'on utilise la valeur extraite ou votre correction.</li>
+  <li><b>Exporter</b> : onglet « Exports Excel / CSV ». La feuille <code>Controle_GWP</code> reprend valeur extraite, décision, correction et valeur retenue.</li></ol>
   <h2>Statut d'une fiche</h2>
   <p>Le statut ne porte que sur le <b>GWP-total</b> (changement climatique total). ${chip("ok")} un GWP-total a été trouvé et chacune de ses valeurs est de fiabilité élevée ou validée par vous. ${chip("à vérifier")} au moins une valeur GWP-total reste à contrôler, a été signalée erronée, ou aucun GWP-total n'a été trouvé. Les autres indicateurs restent extraits et exportés, mais n'influencent pas le statut.</p>
   <h2>Lire les niveaux de fiabilité</h2>
@@ -493,7 +606,7 @@ function renderAide(){
 }
 function go(v){
   S.view = v; document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v===v || (v==="fiche" && b.dataset.v==="fiches")));
-  if(v==="fiches") { S.sig=null; refresh().then(()=>renderFiches()); } else if(v==="exports") renderExports(); else if(v==="aide") renderAide();
+  if(v==="fiches") { S.sig=null; refresh().then(()=>renderFiches()); } else if(v==="averifier") renderAV(); else if(v==="exports") renderExports(); else if(v==="aide") renderAide();
 }
 document.querySelectorAll("#nav button").forEach(b => b.onclick = () => go(b.dataset.v));
 refresh().then(()=>renderFiches());

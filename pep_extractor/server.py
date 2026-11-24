@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 from .exports import export_all
 from .pipeline import process_pdf
+from .review import orphan_validations, review_rows
 from .store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -211,8 +212,24 @@ def fiche(doc_id: int):
     if not d:
         raise HTTPException(404, "Fiche inconnue")
     res = store.load_result(doc_id)
+    val = store.load_validations(doc_id)
     err = store.results / f"{doc_id}.error.txt"
-    return {"document": d, "resultat": res, "validations": store.load_validations(doc_id), "trace_erreur": err.read_text("utf-8")[-2000:] if err.exists() and not res else ""}
+    return {"document": d, "resultat": res, "validations": val, "trace_erreur": err.read_text("utf-8")[-2000:] if err.exists() and not res else "",
+            "controle_gwp": review_rows(res, val, d), "validations_orphelines": orphan_validations(res, val)}
+
+
+@app.get("/api/a-verifier")
+def a_verifier(toutes: int = 0):
+    """Valeurs GWP-total / GWP de toutes les fiches traitées : par défaut seulement celles qui attendent une décision."""
+    lignes, orphelines = [], 0
+    for d in store.list():
+        res = store.load_result(d["id"])
+        if not res:
+            continue
+        val = store.load_validations(d["id"])
+        orphelines += len(orphan_validations(res, val))
+        lignes += [r for r in review_rows(res, val, d) if toutes or r["a_verifier"]]
+    return {"lignes": lignes, "validations_orphelines": orphelines}
 
 
 class ValItem(BaseModel):

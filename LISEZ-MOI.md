@@ -23,7 +23,17 @@ Installation depuis un clone Git, Linux et Windows (expérimental, sans OCR) : v
    Les validations sont enregistrées dans `donnees/validations/`, conservées quand la fiche est retraitée (tant que la
    valeur lue au même endroit n'a pas changé) et reportées dans les exports (colonnes `validation`, `valeur_corrigee`,
    `validation_ligne`). La valeur extraite d'origine n'est jamais écrasée.
-5. **Exports Excel / CSV** : un classeur (une feuille par type de donnée) et un CSV par feuille, dans `exports/`.
+5. **À vérifier** : cet onglet rassemble, toutes fiches confondues, les valeurs GWP-total qui attendent une décision
+   (lecture incertaine, périmètre ou unité non extraits, cellule vide, valeur signalée erronée sans correction).
+   Un clic sur une ligne affiche la page source avec la valeur surlignée et un lien « Ouvrir le PDF à la page N ».
+   « ✓ Valider » confirme la valeur extraite ; « ✗ Corriger… » enregistre la valeur correcte. La colonne
+   « Valeur retenue » indique si l'on utilise la valeur **extraite** ou la valeur **corrigée manuellement** ; la valeur
+   extraite reste toujours affichée. Chaque décision enregistre aussi une copie de la valeur extraite et de sa source
+   (page, tableau, ligne, colonne, cadre, empreinte du PDF). Un périmètre non extrait est affiché « Inconnu », jamais déduit.
+   Les intitulés anciens sans « total » (« Réchauffement climatique », « Global warming »…) gardent le code `GWP`,
+   distinct de `GWP-total`. Les fiches traitées avant ce changement gardent l'ancien code jusqu'à leur retraitement ;
+   les validations sont conservées (leur clé ne dépend pas du code).
+6. **Exports Excel / CSV** : un classeur (une feuille par type de donnée) et un CSV par feuille, dans `exports/`.
 
 ## Comment les tableaux sont lus
 

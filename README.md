@@ -99,19 +99,33 @@ Aucune clé ni aucun compte n'est nécessaire. Trois variables facultatives sont
 `PEP_EXPORT_DIR` (défaut `exports/`). Pour les modifier, copiez `.env.example` en `.env` : les deux lanceurs
 le lisent. Une variable déjà définie dans le terminal a priorité sur `.env` avec `lancer.py`.
 
+## Tests
+
+Tests du contrôle des valeurs GWP-total (liste « À vérifier », validation, correction, provenance, compatibilité des
+données existantes). Ils n'utilisent ni PDF ni données locales :
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
+
 ## Ce qui n'est pas dans le dépôt
 
-Exclus par `.gitignore`, à conserver localement ou à partager par un autre canal si nécessaire :
+Exclus par `.gitignore` et propres à chaque poste :
 
 - `.venv/` et `research/.venv_docling/` : environnements Python, recréés par le lanceur ;
-- `donnees/` : base SQLite, cache, résultats, **validations humaines** et PDF importés ;
+- `donnees/` : base SQLite, cache, résultats, validations humaines et PDF importés de chaque utilisateur ;
 - `exports/` : classeurs Excel et CSV générés ;
-- `corpus/pdfs/` et tout fichier `*.pdf` : les 30 fiches publiques de test. Leur source est listée dans
-  [research/corpus_urls.tsv](research/corpus_urls.tsv) (nom de fichier, URL) ; téléchargez-les dans `corpus/pdfs/`
-  sous le nom `<nom>.pdf` pour refaire les essais ;
+- `corpus/pdfs/` et tout fichier `*.pdf` ;
 - `research/results/`, `research/verif/`, `research/png/`, `research/docling_out/`, `*.log` : résultats et
   journaux d'essais ;
 - `.env` et `.claude/settings.local.json`.
+
+**Corpus PDF et validations de test.** Le corpus de 30 fiches (`corpus/pdfs/`) et les validations qui
+l'accompagnent sont uniquement des données de test locales du mainteneur. Ils ne sont pas nécessaires à
+l'équipe pour installer, lancer ou utiliser l'application, et ne doivent pas être ajoutés au dépôt. Chaque membre
+travaille avec ses propres fiches ; ses validations sont créées dans son propre dossier `donnees/`. Les tests
+automatisés (`tests/`) n'utilisent ni PDF ni données locales. La liste des sources du corpus
+([research/corpus_urls.tsv](research/corpus_urls.tsv)) ne sert qu'à refaire les essais de `research/`, si besoin.
 
 Les dossiers `donnees/` et `exports/` sont recréés automatiquement au démarrage.
 

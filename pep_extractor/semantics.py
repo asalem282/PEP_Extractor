@@ -252,7 +252,9 @@ def _classify_text(t: str) -> str:
             return "GWP-luluc"
         if _any(t, "fossil"):
             return "GWP-fossil"
-        return "GWP-total"
+        # « total » écrit dans l'intitulé : GWP-total (EN 15804+A2). Sinon, ancien indicateur « Réchauffement
+        # climatique » / « Global warming » : il garde son propre code et n'est pas renommé en GWP-total.
+        return "GWP-total" if re.search(r"(?<![a-z])tot(?:al)?(?![a-z])", t) else "GWP"
     if _any(t, "couche d'ozone", "ozone depletion", "ozone layer", "stratospheric", "depletion de l'ozone",
             "destruction de la couche"):
         return "ODP"
