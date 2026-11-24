@@ -16,7 +16,7 @@ import re
 from statistics import median
 
 from .geometry import furniture, geo_tables
-from .semantics import (INDICATORS, NUM_IN_TEXT, classify_indicator, classify_phase, clean_unit, detect_scope,
+from .semantics import (INDICATORS, NUM_IN_TEXT, classify_indicator, classify_phase, clean_unit, detect_scope, scope_is_mixed,
                         is_coef_context, looks_like_unit, norm, parse_number, squash)
 
 UNIT_HEAD = re.compile(r"^(unite|unites|unit|units|unita|u\.?)$")
@@ -235,11 +235,10 @@ def table_context(doc: dict, table: dict) -> dict:
         if 8 <= len(t) <= 200:
             title = t
             break
-    scope = ""
-    for t in reversed(texts):
-        scope = detect_scope(t)
-        if scope:
-            break
+    # un texte qui ne cite qu'un seul périmètre (souvent le titre) l'emporte sur une phrase qui cite les deux
+    # (« … à l'échelle de l'équipement … impacts de l'unité fonctionnelle multipliés par … »)
+    found = [(s, scope_is_mixed(t)) for t in reversed(texts) for s in [detect_scope(t)] if s]
+    scope = next((s for s, mixed in found if not mixed), found[0][0] if found else "")
     return {"title": title, "context": " ⏎ ".join(texts)[-700:], "scope": scope}
 
 

@@ -43,12 +43,12 @@ def result(values: list[dict]) -> dict:
 
 
 SURE = val()
-DOUBTFUL = val(colonne=2, phase_originale="Distribution", module="A4", valeur_texte="6.47E-04", valeur_num=0.000647,
+DOUBTFUL = val(colonne=2, phase_originale="Distribution", module="A4", valeur_texte="7.77E-03", valeur_num=0.00777,
                bbox=[150.0, 200.0, 170.0, 208.0], fiabilite="à vérifier",
-               alertes=["double lecture : valeur lue différemment (« 6.45E-04 »)"])
+               alertes=["double lecture : valeur lue différemment (« 7.71E-03 »)"])
 GROUPED = val(colonne=3, phase_originale="Fin de vie", module="C1-C4", valeur_texte="2,0E-01", valeur_num=0.2,
               bbox=[190.0, 200.0, 210.0, 208.0])
-DEDUCED = val(colonne=4, phase_originale="Etape d'utilisation", module="", module_deduit="B1-B7", etape="Utilisation",
+DEDUCED = val(colonne=4, phase_originale="Phase d'usage", module="", module_deduit="B1-B7", etape="Utilisation",
               valeur_texte="3,1", valeur_num=3.1, bbox=[230.0, 200.0, 245.0, 208.0])
 NO_SCOPE = val(table_id="T07", page=4, ligne=1, colonne=1, perimetre="", valeur_texte="9,9", valeur_num=9.9,
                bbox=[100.0, 300.0, 120.0, 308.0])
@@ -116,7 +116,7 @@ class TestListeAVerifier(TempStore):
 
     def test_ligne_porte_les_informations_de_controle(self):
         r = self.rows()[value_key(DOUBTFUL)]
-        self.assertEqual(r["valeur_extraite"], "6.47E-04")
+        self.assertEqual(r["valeur_extraite"], "7.77E-03")
         self.assertEqual(r["unite"], "kg CO2 eq.")
         self.assertEqual(r["page"], 3)
         self.assertEqual(r["bbox"], DOUBTFUL["bbox"])
@@ -156,7 +156,7 @@ class TestPhases(TempStore):
         self.assertEqual(r["module"], "")
         self.assertEqual(r["phase"], "B1-B7")
         self.assertTrue(r["module_est_deduit"])
-        self.assertEqual(r["phase_originale"], "Etape d'utilisation")
+        self.assertEqual(r["phase_originale"], "Phase d'usage")
 
     def test_chaque_valeur_garde_sa_phase(self):
         rows = self.rows()
@@ -182,10 +182,10 @@ class TestValidation(TempStore):
         self.assertEqual(json.dumps(self.store.load_result(self.doc_id), sort_keys=True), before)
         rec = self.store.load_validations(self.doc_id)[value_key(DOUBTFUL)]
         self.assertEqual(rec["etat"], "validée")
-        self.assertEqual(rec["valeur_extraite"], "6.47E-04")
+        self.assertEqual(rec["valeur_extraite"], "7.77E-03")
         r = self.rows()[value_key(DOUBTFUL)]
         self.assertEqual(r["etat"], "validée")
-        self.assertEqual(r["valeur_retenue"], "6.47E-04")
+        self.assertEqual(r["valeur_retenue"], "7.77E-03")
         self.assertEqual(r["origine"], "extraite")
         self.assertFalse(r["a_verifier"])
 
@@ -200,12 +200,12 @@ class TestCorrection(TempStore):
     def test_correction_garde_original_correction_et_source(self):
         k = value_key(DOUBTFUL)
         before = json.dumps(self.store.load_result(self.doc_id), sort_keys=True)
-        self.store.set_validations(self.doc_id, [{"cle": k, "etat": "erronée", "correction": " 6.45E-04 "}])
+        self.store.set_validations(self.doc_id, [{"cle": k, "etat": "erronée", "correction": " 7.71E-03 "}])
         self.assertEqual(json.dumps(self.store.load_result(self.doc_id), sort_keys=True), before)
         rec = self.store.load_validations(self.doc_id)[k]
         self.assertEqual(rec["etat"], "erronée")
-        self.assertEqual(rec["correction"], "6.45E-04")
-        self.assertEqual(rec["valeur_extraite"], "6.47E-04")
+        self.assertEqual(rec["correction"], "7.71E-03")
+        self.assertEqual(rec["valeur_extraite"], "7.77E-03")
         src = rec["source"]
         self.assertEqual((src["page"], src["table_id"], src["ligne"], src["colonne"]), (3, "T05", 2, 2))
         self.assertEqual(src["bbox"], DOUBTFUL["bbox"])
@@ -215,9 +215,9 @@ class TestCorrection(TempStore):
         self.assertEqual(src["unite"], "kg CO2 eq.")
         r = self.rows()[k]
         self.assertEqual(r["etat"], "corrigée")
-        self.assertEqual(r["valeur_extraite"], "6.47E-04")
-        self.assertEqual(r["correction"], "6.45E-04")
-        self.assertEqual(r["valeur_retenue"], "6.45E-04")
+        self.assertEqual(r["valeur_extraite"], "7.77E-03")
+        self.assertEqual(r["correction"], "7.71E-03")
+        self.assertEqual(r["valeur_retenue"], "7.71E-03")
         self.assertEqual(r["origine"], "corrigée manuellement")
         self.assertFalse(r["a_verifier"])
 
@@ -249,7 +249,7 @@ class TestDonneesExistantes(unittest.TestCase):
             (d / "validations").mkdir()
             res = result([copy.deepcopy(SURE), copy.deepcopy(DOUBTFUL)])
             (d / "resultats" / "1.json").write_text(json.dumps(res), "utf-8")
-            old = {value_key(DOUBTFUL): {"etat": "erronée", "correction": "6.45E-04", "date": "2026-11-10 19:00"},
+            old = {value_key(DOUBTFUL): {"etat": "erronée", "correction": "7.71E-03", "date": "2026-11-10 19:00"},
                    "1|9,9|orpheline": {"etat": "validée", "correction": "", "date": "2026-11-10 19:00"}}
             (d / "validations" / "1.json").write_text(json.dumps(old), "utf-8")
 
@@ -260,8 +260,8 @@ class TestDonneesExistantes(unittest.TestCase):
                 rows = {r["cle"]: r for r in review_rows(st.load_result(1), st.load_validations(1))}
                 r = rows[value_key(DOUBTFUL)]
                 self.assertEqual(r["etat"], "corrigée")
-                self.assertEqual(r["valeur_retenue"], "6.45E-04")
-                self.assertEqual(r["valeur_extraite"], "6.47E-04")
+                self.assertEqual(r["valeur_retenue"], "7.71E-03")
+                self.assertEqual(r["valeur_extraite"], "7.77E-03")
                 self.assertEqual(orphan_validations(st.load_result(1), st.load_validations(1)), ["1|9,9|orpheline"])
                 # le fichier de validations d'origine n'a pas été réécrit à l'ouverture
                 self.assertEqual(json.loads((d / "validations" / "1.json").read_text("utf-8")), old)
@@ -274,7 +274,7 @@ class TestExport(TempStore):
     def test_feuille_controle_gwp(self):
         from pep_extractor.exports import SHEETS, rows_for
         k = value_key(DOUBTFUL)
-        self.store.set_validations(self.doc_id, [{"cle": k, "etat": "erronée", "correction": "6.45E-04"}])
+        self.store.set_validations(self.doc_id, [{"cle": k, "etat": "erronée", "correction": "7.71E-03"}])
         res = self.store.load_result(self.doc_id)
         res["validations"] = self.store.load_validations(self.doc_id)
         cols = SHEETS["Controle_GWP"]
@@ -283,7 +283,7 @@ class TestExport(TempStore):
         by = {(r["page"], r["tableau"], r["ligne"], r["colonne"]): r for r in rows}
         r = by[(3, "T05", 2, 2)]
         self.assertEqual((r["valeur_extraite"], r["valeur_corrigee"], r["valeur_retenue"], r["origine_valeur"]),
-                         ("6.47E-04", "6.45E-04", "6.45E-04", "corrigée manuellement"))
+                         ("7.77E-03", "7.71E-03", "7.71E-03", "corrigée manuellement"))
         self.assertEqual(by[(4, "T07", 1, 1)]["perimetre"], "Inconnu")
         self.assertEqual(by[(4, "T08", 3, 1)]["indicateur_code"], "GWP")
 
@@ -318,7 +318,7 @@ class TestApi(unittest.TestCase):
         self.assertNotIn(value_key(SURE), keys)
         self.assertEqual(lst["lignes"][0]["fichier"], "fiche.pdf")
         r = self.client.post(f"/api/fiches/{self.doc_id}/valider",
-                             json={"items": [{"cle": value_key(DOUBTFUL), "etat": "erronée", "correction": "6.45E-04"}]})
+                             json={"items": [{"cle": value_key(DOUBTFUL), "etat": "erronée", "correction": "7.71E-03"}]})
         self.assertEqual(r.status_code, 200)
         keys = {x["cle"] for x in self.client.get("/api/a-verifier").json()["lignes"]}
         self.assertNotIn(value_key(DOUBTFUL), keys)

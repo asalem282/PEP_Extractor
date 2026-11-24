@@ -63,8 +63,15 @@ de l'export est celle à utiliser.
 
 ## Modes
 
-- **Complet** : double lecture, environ 5 à 130 s par fiche selon le nombre de pages et l'OCR.
-- **Rapide** : lecture géométrique seule, sans recoupement ni lecture IA des coefficients. Ce mode n'a pas été testé.
+- **Complet** (par défaut) : double lecture. Mesuré le 24/11/2026 sur le corpus de test (30 fiches, Mac Apple Silicon) :
+  médiane 12 s par fiche, 55 s au plus (fiche avec OCR), 572 s au total.
+- **Rapide** : lecture géométrique seule, environ 4 fois plus rapide (médiane 4 s, 134 s au total) avec les mêmes
+  valeurs GWP et les mêmes phases sur ce corpus, mais : le périmètre écrit au-dessus d'un tableau n'est pas lu
+  (« Inconnu » pour 94 valeurs GWP de plus sur 359), et sans recoupement les désaccords entre deux lectures ne sont
+  plus signalés (4 valeurs non signalées). La liste « À vérifier » passe de 176 à 261 valeurs. À réserver aux gros
+  volumes, en sachant que le contrôle humain sera plus long.
+- Changer de mode exécute réellement l'autre mode : un résultat déjà obtenu en mode complet n'est pas repris par
+  le mode rapide, et le mode utilisé est indiqué dans chaque résultat.
 
 ## Dossiers
 

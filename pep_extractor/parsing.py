@@ -305,7 +305,9 @@ def parse_pdf(path: str | Path, cache_dir: str | Path | None = None, progress=No
     cache_file = None
     if cache_dir:
         cache_file = Path(cache_dir) / f"{digest}.v{PARSER_VERSION}.json"
-        if cache_file.exists():
+        # le cache ne contient que la lecture IA du mode complet : le mode rapide ne doit pas la reprendre,
+        # sinon il n'est jamais réellement exécuté (le cache reste intact pour un prochain passage complet)
+        if cache_file.exists() and not fast:
             try:
                 cached = json.loads(cache_file.read_text("utf-8"))
             except Exception:

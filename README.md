@@ -108,6 +108,19 @@ données existantes). Ils n'utilisent ni PDF ni données locales :
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
+Mesure de la qualité GWP et comparaison des modes (nécessite des PDF et une référence vérifiée à la main, qui restent
+locaux ; les sorties vont dans `research/results/`, ignoré par Git) :
+
+```bash
+.venv/bin/python research/mesure_modes.py --corpus corpus/pdfs --out research/results/mesure_AAAA-MM-JJ
+```
+
+```bash
+.venv/bin/python research/mesure_gwp.py --reference research/verif/liste.txt --resultats research/results/mesure_AAAA-MM-JJ
+```
+
+Résultats de la dernière mesure : [docs/BILAN_TESTS.md](docs/BILAN_TESTS.md).
+
 ## Ce qui n'est pas dans le dépôt
 
 Exclus par `.gitignore` et propres à chaque poste :

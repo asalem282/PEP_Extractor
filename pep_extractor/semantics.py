@@ -473,12 +473,22 @@ def classify_phase(header: str) -> dict:
 
 # ----------------------------------------------------------------------------- périmètre
 
+_FU_WORDS = ("unite fonctionnelle", "functional unit", "par kw", "per kw", "par litre", "par kwh", "per kwh")
+_DU_WORDS = ("unite declaree", "declared unit", "par equipement", "a l'echelle de l'equipement", "per equipment",
+             "produit de reference", "reference product", "per product", "par produit")
+
+
+def scope_is_mixed(context: str) -> bool:
+    """Le texte cite à la fois l'unité fonctionnelle et l'unité déclarée : périmètre ambigu."""
+    t = norm(context)
+    return _any(t, *_FU_WORDS) and _any(t, *_DU_WORDS)
+
+
 def detect_scope(context: str) -> str:
     """Unité à laquelle se rapportent les valeurs d'un tableau, d'après son titre/texte voisin."""
     t = norm(context)
-    fu = _any(t, "unite fonctionnelle", "functional unit", "par kw", "per kw", "par litre", "par kwh", "per kwh")
-    du = _any(t, "unite declaree", "declared unit", "par equipement", "a l'echelle de l'equipement", "per equipment",
-              "produit de reference", "reference product", "per product", "par produit")
+    fu = _any(t, *_FU_WORDS)
+    du = _any(t, *_DU_WORDS)
     if fu and not du:
         return "unité fonctionnelle"
     if du and not fu:

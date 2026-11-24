@@ -56,3 +56,45 @@ de coefficients sur des fiches Hager.
   (coefficient, extrapolation, facteur, CPEF). Les tableaux de coefficients n'ont pas été vérifiés contre les PDF.
 - Caractéristiques techniques : repérage par expressions dans le texte, non vérifié systématiquement.
 - Chappée p.6 : la fiche imprime des valeurs sur une ligne de titre de section ; l'outil le signale sans les réattribuer.
+
+## Mesure du 24/11/2026 : qualité GWP et modes rapide / complet
+
+Référence : les 359 valeurs GWP (48 lignes, 30 fiches) vérifiées à l'œil le 10/11/2026 (valeur et phase seulement ;
+l'unité et le périmètre de la référence n'ont pas été vérifiés et ne servent pas de référence). Référence et PDF
+restent locaux. Chaque mode est exécuté sur les 30 PDF, l'un après l'autre, chacun avec un cache vide qui lui est
+propre (`research/mesure_modes.py`), puis comparé à la référence (`research/mesure_gwp.py`, `pep_extractor/evaluation.py`).
+
+| Mesure (dénominateur) | complet, publié | rapide, publié | complet, corrigé | rapide, corrigé |
+|---|---|---|---|---|
+| Durée totale / médiane par fiche | 605 s / 14,5 s | 137 s / 4,0 s | 572 s / 12,1 s | 134 s / 3,8 s |
+| Valeur et phase correctes (/359) | 359 | 359 | 359 | 359 |
+| Valeurs mal lues · mauvaise phase · manquantes (/359) | 0 · 0 · 0 | 0 · 0 · 0 | 0 · 0 · 0 | 0 · 0 · 0 |
+| Erreurs non signalées « à vérifier » | 0 | 0 | 0 | 0 |
+| Valeurs de référence signalées « à vérifier » (/359) | 31 | 27 | 31 | 27 |
+| Liste « À vérifier » avant décision (/359 valeurs GWP extraites) | 176 | 261 | 176 | 261 |
+| Périmètre non extrait (/359) | 153 | 247 | 153 | 247 |
+| Unité non extraite (/359) | 0 | 0 | 0 | 0 |
+| Valeurs extraites sans référence (non comparables) | 0 | 0 | 0 | 0 |
+
+« publié » = moteur du commit fdc650b ; « corrigé » = avec les deux correctifs ci-dessous. Les durées varient d'un
+passage à l'autre (charge de la machine) : l'écart de 5 % entre les deux mesures du mode complet n'est pas significatif.
+
+Correctifs mis en évidence par la mesure :
+- Périmètre : une phrase citant à la fois l'unité fonctionnelle et l'équipement l'emportait sur un titre sans
+  ambiguïté (« à l'échelle de l'équipement »). Une fiche concernée (pages 9 à 11, dont 14 valeurs GWP), contrôlée sur le
+  PDF. Aucune autre valeur, phase, unité, fiabilité ni statut ne change sur les 10 962 valeurs d'indicateurs comparées.
+- Mode rapide : il reprenait le cache de la lecture IA du mode complet, et n'était donc jamais exécuté après un passage
+  complet. Il est désormais réellement exécuté et le mode utilisé est indiqué correctement (tests de non-régression).
+
+Mode par défaut : **complet**, conservé. Le mode rapide est environ 4 fois plus rapide sans erreur de valeur ni de
+phase sur ce corpus, mais il ne lit pas le périmètre écrit au-dessus des tableaux (+94 valeurs « Inconnu ») et ne
+signale pas 4 désaccords que la double lecture repère : la liste « À vérifier » grossit de 85 valeurs (+48 %).
+
+Cas difficiles examinés : pages OCR (27 valeurs GWP, toutes justes et toutes signalées « à vérifier ») ; phases
+regroupées (total A-C, B3-B5,B7, A1-C4 conservés) ; tableaux sur plusieurs pages (périmètre hérité de la page de titre) ;
+périmètres définis loin du tableau (affichés « Inconnu », jamais déduits).
+
+Limites : un seul corpus de 30 fiches et 11 fabricants ; la référence ne couvre que les lignes GWP et ne valide ni
+l'unité ni le périmètre ; 153 valeurs GWP restent à périmètre « Inconnu » même en mode complet ; mesures sur une seule
+machine (Mac Apple Silicon, modèles Docling déjà téléchargés). Ces résultats ne garantissent pas l'absence d'erreur
+sur d'autres fiches : le contrôle humain reste prévu.
