@@ -129,6 +129,12 @@ Aucune clé ni aucun compte n'est nécessaire. Trois variables facultatives sont
 `PEP_EXPORT_DIR` (défaut `exports/`). Pour les modifier, copiez `.env.example` en `.env` : les deux lanceurs
 le lisent. Une variable déjà définie dans le terminal a priorité sur `.env` avec `lancer.py`.
 
+## Export au format client (feuille `base`)
+
+L'export Excel commence par la feuille `base` (24 colonnes du modèle client, une ligne par fiche, GWP-total par unité
+déclarée, sans extrapolation), suivie de `Controle_GWP` (provenance et raison de chaque cellule). Parcours et règles :
+[LISEZ-MOI.md](LISEZ-MOI.md), « Parcours de contrôle jusqu'à la feuille base ».
+
 ## Tests
 
 Tests du contrôle des valeurs GWP-total (liste « À vérifier », validation, correction, provenance, compatibilité des

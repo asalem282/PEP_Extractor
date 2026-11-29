@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import re
 import time
 from pathlib import Path
@@ -13,14 +14,30 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 MAX_ROWS = 1_000_000
+
+
+def _full_precision(value):
+    """openpyxl écrit les nombres avec « %.16g » : un double qui demande 17 chiffres perd son dernier bit.
+    repr() donne l'écriture la plus courte qui restitue exactement le nombre ; Excel la relit sans perte."""
+    if isinstance(value, float) and math.isfinite(value):
+        return repr(value)
+    return _openpyxl_safe_string(value)
+
+
+from openpyxl.cell import _writer as _openpyxl_writer  # noqa: E402  (openpyxl==3.1.5, voir requirements.txt)
+
+_openpyxl_safe_string = _openpyxl_writer.safe_string
+_openpyxl_writer.safe_string = _full_precision
 ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
+from .base_export import BASE_COLUMNS, DATA_FORMAT, base_row
 from .review import review_rows
 from .store import gwp_summary, value_key
 
 GWP_COLS = ["Total", "A1-A3", "A4", "A5", "B1-B7", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "C1-C4", "C1", "C2", "C3", "C4", "D"]
 
 SHEETS = {
+    "base": BASE_COLUMNS,
     "Fiches": ["fichier", "statut", "identifiant_pep", "version_pep", "langue_declaree", "fabricant", "marque", "nom_produit",
                "produit_de_reference", "reference_commerciale", "nombre_references_couvertes", "categorie_produit",
                "date_edition", "duree_validite", "regles_pcr", "regles_psr", "habilitation_verificateur",
@@ -34,10 +51,11 @@ SHEETS = {
                   "titre_tableau", "indicateur_original", "indicateur_code", "unite"] + GWP_COLS
                  + ["autres_phases", "modules_deduits_du_nom_d_etape", "fiabilite_ligne", "alertes",
                     "validation_ligne", "corrections_manuelles"],
-    "Controle_GWP": ["fichier", "identifiant_pep", "page", "tableau", "ligne", "colonne", "indicateur_original",
+    "Controle_GWP": ["type_ligne", "fichier", "identifiant_pep", "page", "tableau", "ligne", "colonne", "indicateur_original",
                      "indicateur_code", "unite", "phase_originale", "module", "module_deduit", "perimetre",
                      "valeur_extraite", "fiabilite", "etat_verification", "valeur_corrigee", "valeur_retenue",
-                     "origine_valeur", "date_decision", "a_verifier", "raisons", "cadre_pdf"],
+                     "origine_valeur", "date_decision", "a_verifier", "raisons", "cadre_pdf",
+                     "colonne_base", "valeur_base", "motif_base"],
     "Indicateurs": ["fichier", "identifiant_pep", "fabricant", "nom_produit", "page", "tableau", "ligne", "colonne",
                     "perimetre", "titre_tableau", "section", "indicateur_original", "indicateur_code",
                     "indicateur_normalise", "unite", "phase_originale", "etape", "module", "module_deduit",
@@ -58,11 +76,16 @@ SHEETS = {
 README = [
     ("PEP Extractor – lecture de l'export", ""),
     ("", ""),
+    ("base", "Feuille principale au format du modèle client : 24 colonnes, une ligne par fiche PEP (produit de référence). "
+             "Aucun coefficient d'extrapolation appliqué, aucune ligne pour les références couvertes. Colonnes DATA_* : "
+             "GWP-total uniquement (l'ancien indicateur GWP n'est pas utilisé), par unité déclarée du produit. DATA_TOTAL = "
+             "somme des cinq phases sans D. Cellule vide = information absente, ambiguë ou en attente de vérification : "
+             "la raison est écrite dans Controle_GWP (lignes « décision base »)."),
     ("Fiches", "Une ligne par fiche PEP : identification, métadonnées et bilan de l'extraction."),
     ("Identification", "Chaque champ d'identification avec sa page, l'extrait source et la méthode."),
     ("GWP_total", "Changement climatique total, une ligne par tableau, une colonne par phase TELLE QUE PRÉSENTÉE dans la fiche. "
                   "Si la fiche regroupe des phases (ex. C1-C4), seule la colonne du regroupement est remplie. Aucune valeur n'est calculée."),
-    ("Controle_GWP", "Une ligne par valeur GWP-total (et ancien « Réchauffement climatique », code GWP) : valeur extraite, "
+    ("Controle_GWP", "Lignes « valeur » : une ligne par valeur GWP-total (et ancien « Réchauffement climatique », code GWP) : valeur extraite, "
                      "décision humaine, valeur corrigée, valeur retenue et son origine (« extraite » ou « corrigée manuellement »), "
                      "page et cadre dans le PDF. « a_verifier » = oui tant qu'une décision est attendue."),
     ("Indicateurs", "Toutes les valeurs d'indicateurs (une ligne = une valeur) : indicateur, unité, phase, périmètre, page."),
@@ -105,8 +128,8 @@ def _ident(res: dict) -> dict:
     return {f["champ"]: f["valeur"] for f in res.get("identite", [])}
 
 
-def rows_for(res: dict):
-    """Génère (feuille, ligne) pour une fiche."""
+def rows_for(res: dict, base: bool = True, doublon_de: str = ""):
+    """Génère (feuille, ligne) pour une fiche ; ("__avertissements__", liste) pour la feuille base."""
     idt = _ident(res)
     fichier, pid = res.get("fichier", ""), idt.get("identifiant_pep", "")
     fab, prod = idt.get("fabricant", ""), idt.get("nom_produit", "")
@@ -155,12 +178,29 @@ def rows_for(res: dict):
         yield "GWP_total", [fichier, pid, fab, prod, v0["page"], tid, ligne, v0["perimetre"], v0["titre_tableau"],
                             v0["indicateur_original"], v0["indicateur_code"], v0["unite"]] + [cols[c] for c in GWP_COLS] + [
             " ; ".join(others), "oui" if deduced else "non", worst, " | ".join(alerts[:6]), vline, " ; ".join(corr)]
+    if base and not doublon_de:
+        brow, decisions, warns = base_row(res, V)
+        yield "base", brow
+        yield "__avertissements__", warns
+    elif doublon_de:
+        decisions = [{"colonne_base": "", "valeur_base": None, "cles": [],
+                      "motif": f"même PDF que {doublon_de} (empreinte identique) : aucune ligne supplémentaire dans base"}]
+    else:
+        decisions = []
+    used = {k: d for d in decisions for k in d.get("cles", [])}
     for r in review_rows(res, V):
-        yield "Controle_GWP", [fichier, pid, r["page"], r["table_id"], r["ligne"], r["colonne"], r["indicateur_original"],
+        d = used.get(r["cle"], {})
+        yield "Controle_GWP", ["valeur", fichier, pid, r["page"], r["table_id"], r["ligne"], r["colonne"], r["indicateur_original"],
                                r["indicateur_code"], r["unite"], r["phase_originale"], r["module"], r["module_deduit"],
                                r["perimetre"], r["valeur_extraite"], r["fiabilite"], r["etat"], r["correction"],
                                r["valeur_retenue"] or "", r["origine"], r["date_decision"], "oui" if r["a_verifier"] else "non",
-                               " | ".join(r["raisons"]), ", ".join(str(x) for x in r["bbox"]) if r["bbox"] else ""]
+                               " | ".join(r["raisons"]), ", ".join(str(x) for x in r["bbox"]) if r["bbox"] else "",
+                               d.get("colonne_base", ""), d.get("valeur_base", ""), d.get("motif", "")]
+    for d in decisions:
+        yield "Controle_GWP", ["décision base", fichier, pid, d.get("page", ""), d.get("table_id", ""), d.get("ligne", ""), "",
+                               "", "", "", "", "", "", "", d.get("valeur_extraite") or "", "", "", d.get("correction") or "",
+                               "", "", "", "", "", "", d["colonne_base"],
+                               "" if d.get("valeur_base") is None else d["valeur_base"], d["motif"]]
     for v in res.get("indicateurs", []):
         yield "Indicateurs", [fichier, pid, fab, prod, v["page"], v["table_id"], v["ligne"], v["colonne"], v["perimetre"],
                               v["titre_tableau"], v["section"], v["indicateur_original"], v["indicateur_code"],
@@ -197,14 +237,15 @@ def export_all(results, out_dir: str | Path, label: str | None = None) -> dict:
     warn_fill = PatternFill("solid", fgColor="FFF2CC")
     miss_fill = PatternFill("solid", fgColor="F2F2F2")
 
-    ws_read = wb.create_sheet("Lisez-moi")
-    ws_read.column_dimensions["A"].width = 28
-    ws_read.column_dimensions["B"].width = 140
-    for i, (a, b) in enumerate(README):
-        ca, cb = WriteOnlyCell(ws_read, a), WriteOnlyCell(ws_read, b)
-        ca.font = Font(bold=True, size=14 if i == 0 else 11)
-        cb.alignment = Alignment(wrap_text=True, vertical="top")
-        ws_read.append([ca, cb])
+    def readme_sheet():
+        ws_read = wb.create_sheet("Lisez-moi")
+        ws_read.column_dimensions["A"].width = 28
+        ws_read.column_dimensions["B"].width = 140
+        for i, (a, b) in enumerate(README):
+            ca, cb = WriteOnlyCell(ws_read, a), WriteOnlyCell(ws_read, b)
+            ca.font = Font(bold=True, size=14 if i == 0 else 11)
+            cb.alignment = Alignment(wrap_text=True, vertical="top")
+            ws_read.append([ca, cb])
 
     sheets, counts, csvs, writers = {}, {}, {}, {}
     widths = {"valeur": 50, "extrait_source": 60, "message": 110, "alertes": 60, "titre_tableau": 45, "indicateur_original": 48,
@@ -229,6 +270,8 @@ def export_all(results, out_dir: str | Path, label: str | None = None) -> dict:
 
     for name, cols in SHEETS.items():
         sheets[name] = [new_sheet(name, 1)]
+        if name == "base":
+            readme_sheet()  # « base » en premier, puis le mode d'emploi
         counts[name] = 0
         f = open(out / f"{name}.csv", "w", newline="", encoding="utf-8-sig")
         csvs[name] = f
@@ -236,15 +279,34 @@ def export_all(results, out_dir: str | Path, label: str | None = None) -> dict:
         writers[name].writerow(cols)
 
     n_docs = 0
+    seen: dict = {}
+    warnings: list[str] = []
     for res in results:
         n_docs += 1
-        for name, row in rows_for(res):
+        sha = res.get("sha256") or ""
+        first = seen.get(sha, "") if sha else ""
+        if sha and not first:
+            seen[sha] = res.get("fichier", "")
+        for name, row in rows_for(res, doublon_de=first):
+            if name == "__avertissements__":
+                warnings += [f"{res.get('fichier', '')} : {w}" for w in row]
+                continue
             row = [_clean(x) for x in row]
             counts[name] += 1
             if counts[name] > MAX_ROWS * len(sheets[name]):
                 sheets[name].append(new_sheet(name, len(sheets[name]) + 1))
             ws = sheets[name][-1]
             cols = SHEETS[name]
+            if name == "base":
+                cells = []
+                for c, x in zip(cols, row):
+                    cell = WriteOnlyCell(ws, x)
+                    if c.startswith("DATA_") and isinstance(x, (int, float)):
+                        cell.number_format = DATA_FORMAT  # nombre Excel, affichage scientifique, sans arrondi
+                    cells.append(cell)
+                ws.append(cells)
+                writers[name].writerow(["" if x is None else repr(x) if isinstance(x, float) else str(x) for x in row])
+                continue
             fia = None
             for key in ("fiabilite", "fiabilite_ligne"):
                 if key in cols:
@@ -266,6 +328,6 @@ def export_all(results, out_dir: str | Path, label: str | None = None) -> dict:
     xlsx = out / f"PEP_extraction_{stamp}.xlsx"
     wb.save(xlsx)
     info = {"dossier": str(out), "excel": str(xlsx), "csv": [str(out / f"{n}.csv") for n in SHEETS],
-            "fiches": n_docs, "lignes": counts, "date": stamp}
+            "fiches": n_docs, "lignes": counts, "date": stamp, "avertissements_base": warnings}
     (out / "export.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), "utf-8")
     return info

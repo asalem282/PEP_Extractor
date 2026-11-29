@@ -40,7 +40,43 @@ Installation depuis un clone Git et prérequis détaillés : voir [README.md](RE
    Les intitulés anciens sans « total » (« Réchauffement climatique », « Global warming »…) gardent le code `GWP`,
    distinct de `GWP-total`. Les fiches traitées avant ce changement gardent l'ancien code jusqu'à leur retraitement ;
    les validations sont conservées (leur clé ne dépend pas du code).
-6. **Exports Excel / CSV** : un classeur (une feuille par type de donnée) et un CSV par feuille, dans `exports/`.
+6. **Exports Excel / CSV** : un classeur et un CSV par feuille, dans `exports/`. La première feuille, **`base`**, suit le
+   modèle client (24 colonnes, voir ci-dessous) ; la feuille **`Controle_GWP`** garde la provenance et le détail des décisions.
+   Si des cellules de `base` restent vides parce qu'une valeur attend une vérification, l'écran d'export les liste.
+
+## Parcours de contrôle jusqu'à la feuille `base`
+
+1. **Import du PDF** (onglet « Fiches »), puis **extraction**.
+2. **« À vérifier »** : les valeurs GWP-total incertaines (OCR, double lecture divergente, périmètre ou unité non lus…)
+   y apparaissent avec leur page source surlignée.
+3. **Validation ou correction** : « ✓ Valider » ou « ✗ Corriger… ». La valeur extraite n'est jamais écrasée.
+4. **Export** : la feuille `base` reprend la valeur retenue (extraite, ou corrigée) ; une valeur encore à vérifier laisse
+   sa cellule vide. Recommencer 2-3 puis exporter de nouveau jusqu'à ce que l'écran d'export n'affiche plus d'alerte.
+
+### Règles de la feuille `base`
+
+- **Une ligne par fiche** (PEP / produit de référence). Aucun coefficient d'extrapolation n'est appliqué et aucune ligne
+  n'est créée pour les autres références couvertes par la fiche. Un même PDF importé deux fois ne donne qu'une ligne.
+- **Colonnes `DATA_*` : GWP-total uniquement**, par unité déclarée / produit. L'ancien indicateur « Réchauffement
+  climatique » (code `GWP`) n'y est jamais reporté. Une fiche qui ne donne que des valeurs par unité fonctionnelle laisse
+  ces colonnes vides (pas de conversion par `PEP_UFUD`). Si le périmètre n'est pas écrit près du tableau, les valeurs
+  passent par « À vérifier » avant de pouvoir être exportées.
+- **Phases** : `DATA_PRODUCTION` = A1-A3, `DATA_TRANSPORT` = A4, `DATA_INSTALLATION` = A5, `DATA_USE` = B1-B7 (ou B6
+  si seul B6 est fourni), `DATA_END_OF_LIFE` = C1-C4, `DATA_BENEFITS` = D. Une valeur regroupée écrite dans le PDF est
+  reprise telle quelle ; sinon les sous-phases sont additionnées seulement si elles couvrent toute la catégorie, sans
+  recouvrement. Sinon la cellule reste vide et la raison est écrite dans `Controle_GWP`.
+- **`DATA_TOTAL`** = somme des cinq phases A1-A3, A4, A5, B1-B7, C1-C4 (sans D) ; vide si l'une manque. Le total écrit
+  dans le PDF est seulement rappelé dans `Controle_GWP`, pour comparaison.
+- **Métadonnées** : recopiées seulement si elles sont lues sous un libellé explicite du PDF (version du document, date
+  d'édition au format MM/AAAA, unité fonctionnelle telle qu'écrite, durée de vie de référence, référence et désignation
+  du produit de référence). `PROD_BRAND` : la marque si le PEP en indique une distincte du fabricant, sinon le
+  fabricant. `PEP_IND` vaut toujours `IND19`. Restent vides : EAN, UPC, opérateur, pays, `PEP_UFUD`, date de fin de
+  validité (jamais calculée), `PEP_VERIFIED` (ce n'est pas la validation faite dans l'application),
+  `MODIFIED_BY_REXEL`, `PROVIDED_BY_REXEL`.
+- **Format** : les colonnes `DATA_*` sont des nombres Excel (pas du texte), affichés en notation scientifique
+  (`1,23E+04`), avec la valeur complète conservée sans arrondi.
+- Les fiches traitées avant la séparation GWP / GWP-total gardent l'ancien codage : utilisez « Tout retraiter » avant
+  un export `base` (les validations sont conservées).
 
 ## Comment les tableaux sont lus
 

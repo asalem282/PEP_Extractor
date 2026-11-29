@@ -571,15 +571,21 @@ async function renderExports(){
   const m = $("#main"); S.exports = await api("/api/exports"); const e = S.etat||await api("/api/etat");
   const done = S.fiches.filter(f=>["ok","à vérifier","erreur"].includes(f.status)).length;
   m.innerHTML = `<div class="card"><h1>Exports Excel et CSV</h1>
-    <p class="sub">Un classeur Excel (une feuille par type de donnée) et un fichier CSV par feuille. Chaque valeur reste liée à sa fiche, son indicateur, son unité, sa phase et sa page.</p>
+    <p class="sub">Un classeur Excel et un fichier CSV par feuille. La première feuille, <b>base</b>, suit le modèle client (24 colonnes, une ligne par fiche, GWP-total par unité déclarée, sans extrapolation) ; une cellule vide signifie information absente, ambiguë ou en attente de vérification, avec la raison dans la feuille <b>Controle_GWP</b>. Les autres feuilles gardent chaque valeur liée à sa fiche, son indicateur, son unité, sa phase et sa page.</p>
     <div class="row"><button class="btn primary" id="bExp" ${done?"":"disabled"}>Générer un export des ${done} fiche(s) traitée(s)</button>
-      <button class="btn" id="bOpenAll">Ouvrir le dossier des exports</button><span class="muted">${esc(e.dossier_exports)}</span></div></div>
+      <button class="btn" id="bOpenAll">Ouvrir le dossier des exports</button><span class="muted">${esc(e.dossier_exports)}</span></div>
+    ${S.lastWarn?.length?`<div class="alert alerte" style="margin-top:12px"><b>À vérifier</b><span>Dernier export : ${S.lastWarn.length} cellule(s) de la feuille base laissée(s) vide(s) car une valeur attend une vérification, une correction ou une règle (détail dans Controle_GWP).
+      <ul style="margin:6px 0 0 18px">${S.lastWarn.slice(0,12).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>${S.lastWarn.length>12?`<span class="muted">… et ${S.lastWarn.length-12} autre(s)</span>`:""}
+      <br><button class="btn small" id="bGoAV" style="margin-top:6px">Ouvrir la liste « À vérifier »</button></span></div>`:""}</div>
     <div class="card"><h2>Exports déjà générés</h2>${S.exports.length?`<table><thead><tr><th>Date</th><th>Fiches</th><th>Valeurs d'indicateurs</th><th>Fichiers</th><th></th></tr></thead><tbody>
       ${S.exports.map(x=>`<tr><td>${esc(x.date)}</td><td>${x.fiches}</td><td>${x.lignes?.Indicateurs??""}</td>
         <td><a href="/api/exports/fichier?path=${encodeURIComponent(x.excel)}">Classeur Excel</a> · ${x.csv.map(c=>`<a href="/api/exports/fichier?path=${encodeURIComponent(c)}">${esc(c.split(/[\\/]/).pop())}</a>`).join(" · ")}</td>
         <td><button class="btn small" data-open="${esc(x.dossier)}">Ouvrir le dossier</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Aucun export pour l'instant.</div>`}</div>`;
   $("#bExp").onclick = async ev => { ev.target.disabled=true; ev.target.textContent="Export en cours…";
-    try{ const r = await post("/api/exporter",{}); toast(`Export terminé : ${r.fiches} fiche(s)`); }catch(err){ toast(err.message); } renderExports(); };
+    try{ const r = await post("/api/exporter",{}); S.lastWarn = r.avertissements_base||[];
+      toast(`Export terminé : ${r.fiches} fiche(s)` + (S.lastWarn.length?` — ${S.lastWarn.length} cellule(s) de base en attente de vérification`:"")); }
+    catch(err){ toast(err.message); } renderExports(); };
+  if($("#bGoAV")) $("#bGoAV").onclick = () => go("averifier");
   $("#bOpenAll").onclick = () => post("/api/ouvrir",{path:e.dossier_exports}).catch(err=>toast(err.message));
   m.querySelectorAll("[data-open]").forEach(b => b.onclick = () => post("/api/ouvrir",{path:b.dataset.open}).catch(err=>toast(err.message)));
 }

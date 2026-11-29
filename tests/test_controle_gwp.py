@@ -278,7 +278,7 @@ class TestExport(TempStore):
         res = self.store.load_result(self.doc_id)
         res["validations"] = self.store.load_validations(self.doc_id)
         cols = SHEETS["Controle_GWP"]
-        rows = [dict(zip(cols, row)) for sheet, row in rows_for(res) if sheet == "Controle_GWP"]
+        rows = [r for r in (dict(zip(cols, row)) for sheet, row in rows_for(res) if sheet == "Controle_GWP") if r["type_ligne"] == "valeur"]
         self.assertEqual(len(rows), 6)  # GWP-total + GWP, sans GWP-fossil
         by = {(r["page"], r["tableau"], r["ligne"], r["colonne"]): r for r in rows}
         r = by[(3, "T05", 2, 2)]
